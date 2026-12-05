@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d3f8f">
+<title>Masuk — CBT Sekolah</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="login-page">
+  <aside class="login-sisi">
+    <div class="ls-sekolah" id="lsSekolah">Server ujian sekolah</div>
+    <h2 class="ls-judul">Ujian berbasis komputer</h2>
+    <ol class="ls-langkah">
+      <li class="isi"><b>1</b><span>Masuk dengan NIS dan password dari kartu login.</span></li>
+      <li><b>2</b><span>Ketik token yang dibacakan pengawas.</span></li>
+      <li><b>3</b><span>Kerjakan soal. Setiap jawaban langsung tersimpan.</span></li>
+    </ol>
+    <div class="ls-kaki">Berjalan di jaringan sekolah, tidak memakai kuota internet.</div>
+    <div class="ls-ljk" id="lsLjk" aria-hidden="true"></div>
+  </aside>
+  <div class="login-box">
+    <div class="kartu-login">
+      <div class="kepala brand" id="brand">
+        <div class="logo">CBT</div>
+        <div><h1>Ujian Online</h1><div class="sub">Server ujian sekolah</div></div>
+      </div>
+      <div class="judul-kartu" id="judulKartu">Kartu masuk peserta</div>
+      <div class="sobek" aria-hidden="true"></div>
+      <div class="badan">
+        <div class="tabs" role="tablist" aria-label="Masuk sebagai">
+          <button type="button" class="on" data-role="siswa" role="tab" aria-selected="true">Siswa</button>
+          <button type="button" data-role="staf" role="tab" aria-selected="false">Guru / Staf</button>
+        </div>
+        <form id="f" autocomplete="off">
+          <div class="field">
+            <label for="u" id="lbl-u">NIS / nomor peserta</label>
+            <input type="text" id="u" name="username" required autofocus inputmode="text" autocapitalize="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="p">Password</label>
+            <input type="password" id="p" name="password" required>
+          </div>
+          <div id="err" class="alert error hidden" role="alert"></div>
+          <button class="btn primary block lg" style="margin-top:.5rem">Masuk</button>
+        </form>
+      </div>
+    </div>
+    <p class="login-catatan" id="catatan">NIS dan password tertulis di kartu login dari sekolah. Lupa? Tanyakan ke pengawas ruang.</p>
+  </div>
+</div>
+<script src="/common.js"></script>
+<script>
+let role = 'siswa';
+$$('.tabs button').forEach((b) => b.onclick = () => {
+  role = b.dataset.role;
+  $$('.tabs button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
+  $('#lbl-u').textContent = role === 'staf' ? 'Username' : 'NIS / nomor peserta';
+  $('#judulKartu').textContent = role === 'staf' ? 'Masuk panel guru' : 'Kartu masuk peserta';
+  $('#catatan').textContent = role === 'staf' ? 'Akun guru dan pengawas dibuat oleh admin sekolah.' : 'NIS dan password tertulis di kartu login dari sekolah. Lupa? Tanyakan ke pengawas ruang.';
+  $('#err').classList.add('hidden');
+  $('#u').focus();
+});
+$('#f').onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = $('button.primary', e.target);
+  btn.disabled = true; btn.textContent = 'Memeriksa…';
+  try {
+    const r = await api('POST', '/api/login', { role, username: $('#u').value, password: $('#p').value });
+    location.href = r.redirect;
+  } catch (err) {
+    $('#err').textContent = err.message;
+    $('#err').classList.remove('hidden');
+    btn.disabled = false; btn.textContent = 'Masuk';
+  }
+};
+api('GET', '/api/me').then((r) => { if (r.role) location.href = r.role === 'staf' ? '/admin' : '/siswa'; }).catch(() => {});
+// Hiasan: kolom lembar jawaban, sebagian bulatan sudah diarsir
+$('#lsLjk').innerHTML = Array.from({ length: 14 }, (_, i) => {
+  const pilih = (i * 7 + 3) % 5, terisi = i < 9;
+  return `<div><span class="n">${i + 1}</span>${[0, 1, 2, 3, 4].map((j) => `<span class="${terisi && j === pilih ? 'isi' : ''}"></span>`).join('')}</div>`;
+}).join('');
+ambilIdentitas().then((id) => {
+  document.title = 'Masuk — ' + id.nama_sekolah;
+  $('#lsSekolah').textContent = id.nama_sekolah + (id.tahun_ajaran ? ', tahun ajaran ' + id.tahun_ajaran : '');
+  $('#brand').innerHTML = `${id.logo_url ? `<img class="logo" src="${esc(id.logo_url)}" alt="">` : '<div class="logo">CBT</div>'}
+    <div><h1>${esc(id.nama_sekolah)}</h1><div class="sub">Ujian berbasis komputer${id.tahun_ajaran ? ', tahun ajaran ' + esc(id.tahun_ajaran) : ''}</div></div>`;
+});
+</script>
+</body>
+</html>

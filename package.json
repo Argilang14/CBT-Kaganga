@@ -1,0 +1,15 @@
+﻿{
+  "name": "cbt-sekolah",
+  "version": "2.5.0",
+  "description": "Server ujian online (CBT) untuk jaringan lokal sekolah",
+  "private": true,
+  "main": "server.js",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node server.js",
+    "build": "node build.js"
+  },
+  "devDependencies": {
+    "postject": "^1.0.0-alpha.6"
+  }
+}

@@ -1,0 +1,11 @@
+# Data sekolah (database, foto soal, backup) — jangan pernah diunggah
+data/
+
+# Hasil build exe (dibuat ulang dengan: node build.js)
+dist/
+*.exe
+*.blob
+sea-config.json
+
+node_modules/
+*.log

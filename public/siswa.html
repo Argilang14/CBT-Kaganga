@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>Ujian — CBT Sekolah</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div style="min-width:0">
+    <strong id="judul">Ujian Online</strong>
+    <div class="siapa" id="siapa"></div>
+  </div>
+  <div class="row" style="flex-wrap:nowrap;gap:.5rem">
+    <span class="lbl-waktu" aria-hidden="true">Sisa waktu</span>
+    <span class="timer hidden" id="timer" role="timer" aria-label="Sisa waktu">--:--</span>
+    <a class="btn sm hidden" id="keluarSEB" href="/seb/keluar">Tutup Safe Exam Browser</a>
+    <button class="btn sm" id="keluar">Keluar</button>
+  </div>
+  <div class="progres hidden" id="progres" role="progressbar" aria-label="Soal terjawab" aria-valuemin="0"><i></i></div>
+</header>
+<main class="wrap" id="view"></main>
+<script src="/common.js"></script>
+<script>
+const S = { me: null, data: null, idx: 0, ujianId: null, sampai: 0, tick: null, pending: new Map(), retry: null, submitting: false };
+
+async function init() {
+  const me = await api('GET', '/api/me');
+  if (me.role !== 'siswa') { location.href = '/'; return; }
+  S.me = me.user;
+  S.diSEB = !!me.di_seb;
+  $('#siapa').textContent = `${S.me.nama}, NIS ${S.me.nis}${S.me.kelas ? ', kelas ' + S.me.kelas : ''}`;
+  daftar();
+}
+
+$('#keluar').onclick = async () => {
+  if (S.data && !S.data.selesai) {
+    const ok = await konfirmasi('Keluar?', 'Jawabanmu sudah tersimpan dan ujian bisa dilanjutkan dengan login lagi selama waktu masih ada. Waktu tetap berjalan.', { ok: 'Keluar' });
+    if (!ok) return;
+  }
+  await api('POST', '/api/logout').catch(() => {});
+  location.href = '/';
+};
+
+// ---------------- daftar ujian
+async function daftar() {
+  stopTimer(); S.data = null; S.ujianId = null; aturProgres();
+  $('#keluarSEB').classList.toggle('hidden', !S.diSEB); // keluar SEB hanya dari daftar ujian / halaman hasil, tidak saat mengerjakan
+  $('#judul').textContent = (await ambilIdentitas()).nama_sekolah;
+  const v = $('#view');
+  v.innerHTML = '<p class="muted">Memuat…</p>';
+  let list;
+  try { list = await api('GET', '/api/siswa/ujian'); } catch (e) { v.innerHTML = `<div class="alert error">${esc(e.message)}</div>`; return; }
+  const nama = S.me.nama.split(' ')[0];
+  v.innerHTML = `
+    <div class="row spread sapa">
+      <div><h1>Halo, ${esc(nama)}</h1><p class="muted" style="margin:0">${list.some((u) => u.status !== 'selesai')
+        ? 'Ketik token yang dibacakan pengawas, lalu tekan Mulai.' : 'Semua ujian yang dibuka sudah kamu kerjakan.'}</p></div>
+      <button class="btn" id="muat">Muat ulang</button>
+    </div>
+    ${list.length ? '<div class="exam-list" id="list"></div>'
+      : '<div class="kosong"><p>Belum ada ujian yang dibuka untukmu.<br>Tunggu aba-aba pengawas, lalu tekan Muat ulang.</p><button class="btn primary" id="muat2">Muat ulang</button></div>'}`;
+  $('#muat').onclick = daftar;
+  if ($('#muat2')) $('#muat2').onclick = daftar;
+  const box = $('#list');
+  for (const u of list) {
+    const el = document.createElement('div');
+    el.className = 'ujian-kartu' + (u.status === 'selesai' ? ' selesai' : u.status === 'mengerjakan' ? ' mengerjakan' : '');
+    const badge = u.status === 'selesai' ? '<span class="badge ok">Selesai</span>'
+      : u.status === 'mengerjakan' ? '<span class="badge warn">Sedang dikerjakan</span>' : '';
+    el.innerHTML = `
+      <div class="row spread"><span class="mapel">${esc(u.mapel || 'Ujian')}</span>${badge}</div>
+      <h2>${esc(u.judul)}</h2>
+      <div class="info"><span><b>${u.jml_soal}</b> soal</span><span><b>${u.durasi}</b> menit</span></div>
+      ${u.status !== 'selesai' && u.seb_wajib && !u.seb_ok
+        ? `<div class="seb-wajib">
+            <p>${u.di_seb ? 'Safe Exam Browser yang terbuka sekarang bukan untuk ujian ini. Tekan tombol di bawah agar SEB memuat pengaturan ujian ini.'
+              : 'Ujian ini harus dikerjakan di aplikasi <b>Safe Exam Browser</b>, tidak bisa di browser biasa.'}</p>
+            <a class="btn primary block lg" href="${location.protocol === 'https:' ? 'sebs' : 'seb'}://${esc(location.host)}${esc(u.seb_file)}">Buka di Safe Exam Browser</a>
+            <p class="muted small" style="margin:.5rem 0 0">Tombol tidak bekerja? Komputer ini belum punya aplikasi SEB. Minta bantuan pengawas.</p>
+          </div>`
+        : u.status === 'selesai'
+        ? (u.nilai != null ? `<div class="row" style="align-items:baseline;gap:.5rem"><span class="nilai-kecil">${angkaID(u.nilai)}</span><span class="muted small">nilaimu</span></div>`
+          : u.menunggu_koreksi ? '<div class="muted small">Jawabanmu sudah dikumpulkan. Nilai muncul setelah guru mengoreksi soal essay.</div>'
+          : '<div class="muted small">Jawabanmu sudah dikumpulkan. Nilai diumumkan guru.</div>')
+        : u.status === 'mengerjakan'
+          ? '<button class="btn primary block lg" data-lanjut>Lanjutkan ujian</button>'
+          : `<form data-mulai><input type="text" name="token" placeholder="Token" aria-label="Token ujian" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+             <button class="btn primary lg">Mulai</button></form>`}`;
+    const f = $('[data-mulai]', el);
+    if (f) f.onsubmit = async (e) => {
+      e.preventDefault();
+      const ok = await konfirmasi('Mulai ujian sekarang?', `<b>${esc(u.judul)}</b>, ${u.jml_soal} soal dalam ${u.durasi} menit.<br>Waktu langsung berjalan. Tetap di halaman ini sampai selesai, karena pindah ke aplikasi atau tab lain tercatat oleh pengawas.`, { ok: 'Mulai ujian' });
+      if (!ok) return;
+      try { await api('POST', `/api/siswa/ujian/${u.id}/mulai`, { token: f.token.value }); buka(u.id); }
+      catch (err) { toast(err.message, 'error'); }
+    };
+    const l = $('[data-lanjut]', el);
+    if (l) l.onclick = async () => {
+      try { await api('POST', `/api/siswa/ujian/${u.id}/mulai`, {}); buka(u.id); } catch (err) { toast(err.message, 'error'); }
+    };
+    box.appendChild(el);
+  }
+}
+
+// ---------------- lembar ujian
+async function buka(id) {
+  S.ujianId = id; S.idx = 0;
+  $('#keluarSEB').classList.add('hidden');
+  try { S.data = await api('GET', `/api/siswa/ujian/${id}`); } catch (e) { toast(e.message, 'error'); return daftar(); }
+  if (S.data.selesai) return hasil(S.data);
+  $('#judul').textContent = S.data.ujian.judul;
+  S.sampai = Date.now() + S.data.sisa_ms;
+  const pertamaKosong = S.data.soal.findIndex((s) => !S.data.jawaban[s.id]);
+  S.idx = pertamaKosong >= 0 ? pertamaKosong : 0;
+  try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch {}
+  startTimer();
+  render();
+}
+
+// Kotak nomor soal (pola ANBK): biru = dijawab (dengan huruf pilihannya), kuning = ragu-ragu, putih = kosong.
+function barisLJK() {
+  const d = S.data;
+  return d.soal.map((x, i) => {
+    const essay = x.tipe === 'essay';
+    const pos = essay ? -1 : x.opsi.findIndex((o) => o.k === d.jawaban[x.id]);
+    const isi = essay ? !!d.jawaban[x.id] : pos >= 0;
+    const huruf = essay ? (isi ? 'Uraian' : '') : pos >= 0 ? 'ABCDE'[pos] : '';
+    return `<button type="button" class="kotak-no ${isi ? 'isi' : ''} ${d.ragu[x.id] ? 'ragu' : ''} ${i === S.idx ? 'now' : ''}" data-i="${i}"
+      aria-label="Soal ${i + 1}${essay ? ', essay' : ''}${isi ? (essay ? ', sudah diisi' : ', dijawab ' + huruf) : ', belum dijawab'}${d.ragu[x.id] ? ', ragu-ragu' : ''}"${i === S.idx ? ' aria-current="true"' : ''}>
+      <span class="n">${i + 1}</span><small>${huruf}</small></button>`;
+  }).join('');
+}
+// Ukuran huruf soal (A−, A, A+), diingat di perangkat ini.
+const UKURAN = [0.92, 1, 1.12, 1.26];
+S.uk = Math.max(0, Math.min(3, parseInt(localStorage.getItem('ukuranHuruf') ?? '1', 10) || 0));
+// Perbarui lembar jawaban & hitungan tanpa menggambar ulang soal (supaya kursor di kotak essay tidak hilang).
+function perbaruiLJK() {
+  const d = S.data, n = d.soal.length, terjawab = Object.keys(d.jawaban).length;
+  const isi = $('.ljk-isi');
+  if (isi) { const top = isi.scrollTop; isi.innerHTML = barisLJK(); isi.scrollTop = top; pasangLJK(); }
+  if ($('#bukaLjk')) $('#bukaLjk').textContent = `Nomor soal (${terjawab}/${n})`;
+  if ($('.ljk h3 span')) $('.ljk h3 span').textContent = `${terjawab} dari ${n} dijawab`;
+  aturProgres(terjawab, n);
+}
+function aturProgres(terjawab, n) {
+  document.body.classList.toggle('mode-ujian', n != null);
+  const p = $('#progres');
+  if (n == null) { p.classList.add('hidden'); return; }
+  p.classList.remove('hidden');
+  p.setAttribute('aria-valuemax', n); p.setAttribute('aria-valuenow', terjawab);
+  $('i', p).style.width = (n ? (terjawab / n) * 100 : 0) + '%';
+}
+function pasangLJK() {
+  $$('.kotak-no').forEach((b) => b.onclick = () => { simpanEssaySekarang(); S.idx = +b.dataset.i; S.ljkBuka = false; render(); window.scrollTo(0, 0); });
+}
+// Jawaban essay dikirim 1 detik setelah siswa berhenti mengetik, atau saat pindah soal.
+let essayTimer = null, essayTunda = null;
+function simpanEssaySekarang() {
+  clearTimeout(essayTimer);
+  if (essayTunda) { const { id, teks } = essayTunda; essayTunda = null; simpan(id, { jawaban: teks }); }
+}
+
+function render() {
+  const d = S.data, s = d.soal[S.idx], n = d.soal.length;
+  const jaw = d.jawaban[s.id], ragu = !!d.ragu[s.id];
+  const terjawab = Object.keys(d.jawaban).length;
+  const essay = s.tipe === 'essay';
+  aturProgres(terjawab, n);
+  $('#view').innerHTML = `
+    <div class="exam">
+      <section class="lembar-soal" style="--uk:${UKURAN[S.uk]}">
+        <div class="soal-kepala">
+          <div class="no-soal">Soal nomor <span class="n">${S.idx + 1}</span><span class="dari">dari ${n}</span>
+            ${d.tampil_poin ? `<span class="poin-q">${angkaID(s.poin)} poin</span>` : ''}${ragu ? '<span class="stabilo">ragu-ragu</span>' : ''}</div>
+          <div class="ukuran" role="group" aria-label="Ukuran huruf soal"><span class="muted small">Ukuran huruf</span>
+            <button type="button" data-uk="-1" aria-label="Perkecil huruf" ${S.uk === 0 ? 'disabled' : ''}>A<sup>−</sup></button>
+            <button type="button" data-uk="1" aria-label="Perbesar huruf" class="besar" ${S.uk === UKURAN.length - 1 ? 'disabled' : ''}>A<sup>+</sup></button></div>
+        </div>
+        <div class="save-state" id="save" aria-live="polite"></div>
+        <div class="q-text">${esc(s.pertanyaan)}</div>
+        ${s.gambar ? `<img class="q-img" src="${esc(s.gambar)}" alt="Gambar soal ${S.idx + 1}">` : ''}
+        ${essay ? `<div class="essay-jawab">
+            <label for="essay" class="small muted">Tulis jawabanmu di kotak ini. Tersimpan otomatis.</label>
+            <textarea id="essay" rows="8" spellcheck="false" maxlength="10000">${esc(jaw || '')}</textarea>
+          </div>`
+        : `<div class="opsi" role="radiogroup" aria-label="Pilihan jawaban">${s.opsi.map((o, i) => `
+          <button type="button" data-k="${o.k}" class="${jaw === o.k ? 'on' : ''}" role="radio" aria-checked="${jaw === o.k}">
+            <span class="h">${'ABCDE'[i]}</span><span class="t">${esc(o.t)}</span></button>`).join('')}
+        </div>`}
+        <div class="nav-q">
+          <button class="btn lg" id="prev" ${S.idx === 0 ? 'disabled' : ''}><span class="lp">Soal sebelumnya</span><span class="lk">Sebelumnya</span></button>
+          <div class="tengah row" style="gap:.5rem;justify-content:center">
+            <label class="ragu-cek ${ragu ? 'on' : ''}"><input type="checkbox" id="ragu" ${ragu ? 'checked' : ''}> Ragu-ragu</label>
+            <button class="btn lg buka-ljk" id="bukaLjk">Nomor soal (${terjawab}/${n})</button>
+          </div>
+          ${S.idx < n - 1 ? '<button class="btn primary lg" id="next"><span class="lp">Soal berikutnya</span><span class="lk">Berikutnya</span></button>' : '<button class="btn primary lg" id="done">Selesai ujian</button>'}
+        </div>
+      </section>
+      ${S.ljkBuka ? '<div class="ljk-latar" id="ljkLatar"></div>' : ''}
+      <aside class="ljk ${S.ljkBuka ? 'buka' : ''}" aria-label="Nomor soal">
+        <h3>Nomor soal <span>${terjawab} dari ${n} dijawab</span></h3>
+        <div class="ljk-isi nomor-grid">${barisLJK()}</div>
+        <div class="ljk-kaki">
+          <div class="legend"><span><i class="isi"></i>Dijawab</span><span><i class="ragu"></i>Ragu-ragu</span><span><i></i>Belum</span></div>
+          <button class="btn block" id="done2">Selesai ujian</button>
+        </div>
+      </aside>
+    </div>`;
+  updateSaveState();
+  $$('.ukuran button').forEach((b) => b.onclick = () => {
+    S.uk = Math.max(0, Math.min(UKURAN.length - 1, S.uk + Number(b.dataset.uk)));
+    localStorage.setItem('ukuranHuruf', S.uk);
+    simpanEssaySekarang(); render();
+  });
+  const now = $('.kotak-no.now'), isi = $('.ljk-isi');
+  if (now && isi && isi.clientHeight) {
+    const y = now.offsetTop;
+    if (y < isi.scrollTop || y > isi.scrollTop + isi.clientHeight - now.offsetHeight) isi.scrollTop = y - isi.clientHeight / 2;
+  }
+  const tutupLjk = () => { S.ljkBuka = false; render(); };
+  $('#bukaLjk').onclick = () => { S.ljkBuka = true; render(); };
+  if ($('#ljkLatar')) $('#ljkLatar').onclick = tutupLjk;
+  $$('.opsi button').forEach((b) => b.onclick = () => {
+    const k = b.dataset.k;
+    if (d.jawaban[s.id] === k) delete d.jawaban[s.id]; else d.jawaban[s.id] = k; // klik ulang = batal pilih
+    simpan(s.id, { jawaban: d.jawaban[s.id] || '' });
+    render();
+  });
+  const ta = $('#essay');
+  if (ta) {
+    ta.oninput = () => {
+      const t = ta.value;
+      const adaSebelum = !!d.jawaban[s.id];
+      if (t.trim()) d.jawaban[s.id] = t; else delete d.jawaban[s.id];
+      essayTunda = { id: s.id, teks: t };
+      clearTimeout(essayTimer);
+      essayTimer = setTimeout(simpanEssaySekarang, 1000);
+      $('#save').className = 'save-state'; $('#save').textContent = 'Mengetik…';
+      if (adaSebelum !== !!d.jawaban[s.id]) perbaruiLJK();
+    };
+    ta.onblur = simpanEssaySekarang;
+  }
+  $('#ragu').onchange = () => {
+    simpanEssaySekarang();
+    if (d.ragu[s.id]) delete d.ragu[s.id]; else d.ragu[s.id] = 1;
+    simpan(s.id, { ragu: !!d.ragu[s.id] });
+    render();
+  };
+  $('#prev').onclick = () => { simpanEssaySekarang(); S.idx--; render(); window.scrollTo(0, 0); };
+  if ($('#next')) $('#next').onclick = () => { simpanEssaySekarang(); S.idx++; render(); window.scrollTo(0, 0); };
+  if ($('#done')) $('#done').onclick = selesai;
+  $('#done2').onclick = selesai;
+  pasangLJK();
+}
+
+// Simpan per soal; jika gagal (jaringan putus) dicoba ulang otomatis.
+function simpan(soalId, patch) {
+  const prev = S.pending.get(soalId) || {};
+  S.pending.set(soalId, { ...prev, ...patch });
+  kirimPending();
+}
+async function kirimPending() {
+  if (S.kirim) return;
+  S.kirim = true;
+  updateSaveState();
+  try {
+    while (S.pending.size) {
+      const [id, patch] = S.pending.entries().next().value;
+      const r = await api('POST', `/api/siswa/ujian/${S.ujianId}/jawab`, { soal_id: id, ...patch });
+      if (S.pending.get(id) === patch) S.pending.delete(id);
+      if (r.selesai) { S.pending.clear(); stopTimer(); return hasil(r); }
+      if (typeof r.sisa_ms === 'number') S.sampai = Date.now() + r.sisa_ms;
+    }
+    S.gagal = false;
+  } catch (e) {
+    S.gagal = true;
+    clearTimeout(S.retry);
+    S.retry = setTimeout(kirimPending, 3000);
+  } finally {
+    S.kirim = false;
+    updateSaveState();
+  }
+}
+function updateSaveState() {
+  const el = $('#save');
+  if (!el) return;
+  if (S.gagal) { el.className = 'save-state err'; el.textContent = 'Belum tersimpan, koneksi terputus. Mencoba lagi…'; }
+  else if (S.pending.size || S.kirim) { el.className = 'save-state'; el.textContent = 'Menyimpan…'; }
+  else { el.className = 'save-state'; el.textContent = 'Tersimpan'; }
+}
+
+async function selesai() {
+  simpanEssaySekarang();
+  const d = S.data, n = d.soal.length;
+  const kosong = d.soal.filter((x) => !d.jawaban[x.id]).length;
+  const ragu = d.soal.filter((x) => d.ragu[x.id]).length;
+  const catatan = [kosong && `<b>${kosong} soal masih kosong.</b>`, ragu && `<b>${ragu} soal masih ditandai ragu-ragu.</b>`].filter(Boolean).join('<br>');
+  const pesan = `${catatan ? catatan + '<br><br>' : `Semua ${n} soal sudah terisi. `}Setelah dikumpulkan, jawaban tidak bisa diubah lagi.`;
+  if (!(await konfirmasi('Kumpulkan jawaban?', pesan, { ok: 'Kumpulkan' }))) return;
+  await kumpulkan();
+}
+async function kumpulkan() {
+  if (S.submitting) return;
+  S.submitting = true;
+  simpanEssaySekarang();
+  stopTimer();
+  // pastikan semua jawaban terkirim dulu
+  for (let i = 0; i < 20 && (S.pending.size || S.kirim); i++) { await kirimPending(); if (S.pending.size || S.kirim) await new Promise((r) => setTimeout(r, 1500)); }
+  for (let i = 0; i < 10; i++) {
+    try { const r = await api('POST', `/api/siswa/ujian/${S.ujianId}/selesai`); S.submitting = false; return hasil(r); }
+    catch (e) { toast('Gagal mengumpulkan, mencoba lagi… (' + e.message + ')', 'error'); await new Promise((r) => setTimeout(r, 3000)); }
+  }
+  S.submitting = false;
+}
+
+function hasil(r) {
+  stopTimer(); aturProgres();
+  S.data = { selesai: true };
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  $('#judul').textContent = 'Ujian selesai';
+  $('#view').innerHTML = `
+    <div class="card hasil">
+      <div class="cap">Jawaban diterima</div>
+      ${r.tampil_nilai && r.nilai != null
+        ? `<p class="muted" style="margin:0">Nilaimu</p><div class="hasil-nilai">${angkaID(r.nilai)}</div>
+           <p class="muted">${r.ada_essay ? `${angkaID(r.dapat)} dari ${angkaID(r.total_poin)} poin` : `${r.benar} jawaban benar`}</p>`
+        : r.tampil_nilai && r.menunggu_koreksi
+          ? '<h2>Terima kasih</h2><p class="muted">Jawabanmu sudah tersimpan di server. Soal essay akan dikoreksi guru, setelah itu nilaimu muncul di daftar ujian.</p>'
+          : '<h2>Terima kasih</h2><p class="muted">Jawabanmu sudah tersimpan di server. Nilai akan diumumkan oleh guru.</p>'}
+      ${S.diSEB && r.seb_keluar ? '<a class="btn primary lg block" href="/seb/keluar" style="margin-top:.75rem">Selesai, tutup Safe Exam Browser</a>' : ''}
+      <button class="btn ${S.diSEB && r.seb_keluar ? '' : 'primary'} lg" id="kembali" style="margin-top:.75rem">Kembali ke daftar ujian</button>
+    </div>`;
+  $('#kembali').onclick = daftar;
+}
+
+// ---------------- timer
+function startTimer() {
+  stopTimer();
+  const t = $('#timer');
+  t.classList.remove('hidden');
+  const upd = () => {
+    const ms = Math.max(0, S.sampai - Date.now());
+    const sec = Math.floor(ms / 1000);
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    t.textContent = (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    t.classList.toggle('hampir', ms < 5 * 60000);
+    if (ms <= 0) { toast('Waktu habis. Jawaban dikumpulkan otomatis.'); kumpulkan(); }
+  };
+  upd();
+  S.tick = setInterval(upd, 1000);
+}
+function stopTimer() { clearInterval(S.tick); S.tick = null; $('#timer').classList.add('hidden'); }
+
+// ---------------- pengawasan ringan: catat saat siswa meninggalkan halaman ujian
+let terakhirBlur = 0;
+function keluarTab() {
+  if (!S.data || S.data.selesai || !S.ujianId || Date.now() - terakhirBlur < 2000) return;
+  terakhirBlur = Date.now();
+  api('POST', `/api/siswa/ujian/${S.ujianId}/keluar-tab`).catch(() => {});
+  toast('Peringatan: kamu meninggalkan halaman ujian. Ini tercatat oleh pengawas.', 'error');
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) keluarTab(); });
+window.addEventListener('blur', keluarTab);
+window.addEventListener('beforeunload', (e) => { if (S.data && !S.data.selesai && S.ujianId) { e.preventDefault(); e.returnValue = ''; } });
+
+init().catch((e) => { $('#view').innerHTML = `<div class="alert error">${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>
