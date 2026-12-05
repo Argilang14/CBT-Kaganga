@@ -81,12 +81,38 @@ async function ambilIdentitas() {
   if (!_identitas) _identitas = await api('GET', '/api/identitas').catch(() => ({ nama_sekolah: 'CBT Sekolah' }));
   return _identitas;
 }
+// Kop surat resmi: logo kiri, baris instansi, nama sekolah, alamat, logo kanan, lalu garis ganda (tebal + tipis).
+// Tiap baris diusahakan muat satu baris: ukuran huruf dikecilkan sampai pas, diukur pada lebar cetak A4 (180 mm).
+const KOP_HURUF = { 'kop-b1': [14, 9], 'kop-b2': [10, 7], 'kop-nama': [16, 10], 'kop-alamat': [10, 7.5] };
+function kopSuratSaja(id) {
+  const alamat = id.kop_alamat || [id.alamat, id.kota].filter(Boolean).join(', ') + (id.npsn ? ' · NPSN ' + id.npsn : '');
+  const html = `<div class="kop">
+    <div class="kop-logo">${id.logo_url ? `<img src="${esc(id.logo_url)}" alt="">` : ''}</div>
+    <div class="kop-teks">
+      ${id.kop_baris1 ? `<div class="kop-b1">${esc(id.kop_baris1)}</div>` : ''}
+      ${id.kop_baris2 ? `<div class="kop-b2">${esc(id.kop_baris2)}</div>` : ''}
+      <div class="kop-nama">${esc(id.kop_nama || id.nama_sekolah)}</div>
+      ${alamat ? `<div class="kop-alamat">${esc(alamat)}</div>` : ''}</div>
+    <div class="kop-logo">${id.logo2_url ? `<img src="${esc(id.logo2_url)}" alt="">` : ''}</div></div>`;
+  if (typeof document === 'undefined' || !document.body) return html;
+  const ukur = document.createElement('div');
+  ukur.className = 'kertas';
+  ukur.style.cssText = 'position:absolute;left:-10000px;top:0;width:180mm;padding:0;visibility:hidden';
+  ukur.innerHTML = html;
+  document.body.appendChild(ukur);
+  for (const el of ukur.querySelectorAll('.kop-teks > div')) {
+    const [awal, min] = KOP_HURUF[el.className] || [10, 7];
+    let pt = awal;
+    el.style.whiteSpace = 'nowrap'; el.style.fontSize = pt + 'pt';
+    while (el.scrollWidth > el.clientWidth + 1 && pt > min) { pt -= 0.25; el.style.fontSize = pt + 'pt'; }
+    if (el.scrollWidth > el.clientWidth + 1) el.style.whiteSpace = ''; // tetap tidak muat: boleh dua baris
+  }
+  const hasil = ukur.innerHTML;
+  ukur.remove();
+  return hasil;
+}
 function kopSurat(id, judul, sub = '') {
-  return `<div class="kop">
-    ${id.logo_url ? `<img src="${esc(id.logo_url)}" alt="">` : '<div></div>'}
-    <div><div class="kop-nama">${esc(id.nama_sekolah)}</div>
-      <div class="kop-alamat">${esc([id.alamat, id.kota].filter(Boolean).join(', '))}${id.npsn ? ' · NPSN ' + esc(id.npsn) : ''}</div></div>
-    <div></div></div>
+  return `${kopSuratSaja(id)}
     <h3 class="kop-judul">${esc(judul)}</h3>${sub ? `<p class="kop-sub">${sub}</p>` : ''}`;
 }
 function ttd(id, kiri, kanan) {

@@ -47,7 +47,7 @@ $('#keluar').onclick = async () => {
 
 // ---------------- daftar ujian
 async function daftar() {
-  stopTimer(); S.data = null; S.ujianId = null; aturProgres();
+  stopTimer(); clearInterval(S.jadwalTimer); bukaKunci(); $('#peringatan')?.remove(); S.data = null; S.ujianId = null; aturProgres();
   $('#keluarSEB').classList.toggle('hidden', !S.diSEB); // keluar SEB hanya dari daftar ujian / halaman hasil, tidak saat mengerjakan
   $('#judul').textContent = (await ambilIdentitas()).nama_sekolah;
   const v = $('#view');
@@ -55,10 +55,12 @@ async function daftar() {
   let list;
   try { list = await api('GET', '/api/siswa/ujian'); } catch (e) { v.innerHTML = `<div class="alert error">${esc(e.message)}</div>`; return; }
   const nama = S.me.nama.split(' ')[0];
+  const geser = list.length ? list[0].sekarang - Date.now() : 0; // selisih jam server dan perangkat siswa
+  const bisaMulai = list.some((u) => u.status !== 'selesai' && !u.terjadwal);
   v.innerHTML = `
     <div class="row spread sapa">
-      <div><h1>Halo, ${esc(nama)}</h1><p class="muted" style="margin:0">${list.some((u) => u.status !== 'selesai')
-        ? 'Ketik token yang dibacakan pengawas, lalu tekan Mulai.' : 'Semua ujian yang dibuka sudah kamu kerjakan.'}</p></div>
+      <div><h1>Halo, ${esc(nama)}</h1><p class="muted" style="margin:0">${bisaMulai
+        ? 'Ketik token yang dibacakan pengawas, lalu tekan Mulai.' : list.some((u) => u.terjadwal) ? 'Ujian berikutnya terbuka sesuai jadwal di bawah.' : 'Semua ujian yang dibuka sudah kamu kerjakan.'}</p></div>
       <button class="btn" id="muat">Muat ulang</button>
     </div>
     ${list.length ? '<div class="exam-list" id="list"></div>'
@@ -68,14 +70,21 @@ async function daftar() {
   const box = $('#list');
   for (const u of list) {
     const el = document.createElement('div');
-    el.className = 'ujian-kartu' + (u.status === 'selesai' ? ' selesai' : u.status === 'mengerjakan' ? ' mengerjakan' : '');
+    el.className = 'ujian-kartu' + (u.status === 'selesai' ? ' selesai' : u.status === 'mengerjakan' ? ' mengerjakan' : u.terjadwal ? ' terjadwal' : '');
     const badge = u.status === 'selesai' ? '<span class="badge ok">Selesai</span>'
-      : u.status === 'mengerjakan' ? '<span class="badge warn">Sedang dikerjakan</span>' : '';
+      : u.status === 'mengerjakan' ? '<span class="badge warn">Sedang dikerjakan</span>' : u.terjadwal ? '<span class="badge">Terjadwal</span>' : '';
     el.innerHTML = `
       <div class="row spread"><span class="mapel">${esc(u.mapel || 'Ujian')}</span>${badge}</div>
       <h2>${esc(u.judul)}</h2>
       <div class="info"><span><b>${u.jml_soal}</b> soal</span><span><b>${u.durasi}</b> menit</span></div>
-      ${u.status !== 'selesai' && u.seb_wajib && !u.seb_ok
+      ${u.terjadwal
+        ? `<div class="jadwal-siswa">Dibuka <b>${waktuPanjang(u.jadwal_mulai)}</b>, ditutup pukul <b>${jamTitik(u.jadwal_selesai)}</b>.
+            <span class="hitung" data-hitung="${u.jadwal_mulai}"></span></div>`
+        : (u.status === 'belum' && u.jadwal_selesai
+          ? `<div class="jadwal-siswa">Ditutup pukul <b>${jamTitik(u.jadwal_selesai)}</b>.
+              <span class="hitung">${(u.jadwal_selesai - u.sekarang) / 60000 < u.durasi
+                ? `Jika mulai sekarang, waktumu tinggal ${Math.max(0, Math.floor((u.jadwal_selesai - u.sekarang) / 60000))} menit.` : 'Waktu berjalan sejak kamu menekan Mulai.'}</span></div>` : '')
+        + (u.status !== 'selesai' && u.seb_wajib && !u.seb_ok
         ? `<div class="seb-wajib">
             <p>${u.di_seb ? 'Safe Exam Browser yang terbuka sekarang bukan untuk ujian ini. Tekan tombol di bawah agar SEB memuat pengaturan ujian ini.'
               : 'Ujian ini harus dikerjakan di aplikasi <b>Safe Exam Browser</b>, tidak bisa di browser biasa.'}</p>
@@ -89,11 +98,12 @@ async function daftar() {
         : u.status === 'mengerjakan'
           ? '<button class="btn primary block lg" data-lanjut>Lanjutkan ujian</button>'
           : `<form data-mulai><input type="text" name="token" placeholder="Token" aria-label="Token ujian" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
-             <button class="btn primary lg">Mulai</button></form>`}`;
+             <button class="btn primary lg">Mulai</button></form>`)}`;
     const f = $('[data-mulai]', el);
     if (f) f.onsubmit = async (e) => {
       e.preventDefault();
-      const ok = await konfirmasi('Mulai ujian sekarang?', `<b>${esc(u.judul)}</b>, ${u.jml_soal} soal dalam ${u.durasi} menit.<br>Waktu langsung berjalan. Tetap di halaman ini sampai selesai, karena pindah ke aplikasi atau tab lain tercatat oleh pengawas.`, { ok: 'Mulai ujian' });
+      const ok = await konfirmasi('Mulai ujian sekarang?', `<b>${esc(u.judul)}</b>, ${u.jml_soal} soal dalam ${menitKerja(u, geser)} menit.<br>Waktu langsung berjalan. Tetap di halaman ini sampai selesai, karena pindah ke aplikasi atau tab lain tercatat oleh pengawas.${u.batas_keluar
+        ? `<br><b>Jika keluar dari halaman ujian ${u.batas_keluar} kali, ujianmu ${u.aksi_keluar === 'kumpul' ? 'dikumpulkan otomatis' : 'dikunci sampai pengawas membukanya'}.</b>` : ''}`, { ok: 'Mulai ujian' });
       if (!ok) return;
       try { await api('POST', `/api/siswa/ujian/${u.id}/mulai`, { token: f.token.value }); buka(u.id); }
       catch (err) { toast(err.message, 'error'); }
@@ -104,6 +114,41 @@ async function daftar() {
     };
     box.appendChild(el);
   }
+  // Hitung mundur ujian terjadwal; daftar dimuat ulang sendiri saat waktunya tiba.
+  const hitung = $$('[data-hitung]', v);
+  if (hitung.length) {
+    const tick = () => {
+      if (!document.body.contains(hitung[0])) return clearInterval(S.jadwalTimer);
+      const now = Date.now() + geser;
+      for (const h of hitung) {
+        const sisa = Number(h.dataset.hitung) - now;
+        if (sisa <= 0) { clearInterval(S.jadwalTimer); return daftar(); }
+        h.textContent = 'Terbuka dalam ' + lamaTunggu(sisa) + '. Halaman ini memuat ulang sendiri.';
+      }
+    };
+    tick(); S.jadwalTimer = setInterval(tick, 1000);
+  }
+}
+const BULAN_S = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const HARI_S = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+function jamTitik(ms) { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + '.' + String(d.getMinutes()).padStart(2, '0'); }
+function waktuPanjang(ms) {
+  const d = new Date(ms), h = new Date(); h.setHours(0, 0, 0, 0);
+  const selisihHari = Math.round((new Date(d).setHours(0, 0, 0, 0) - h) / 86400000);
+  const hari = selisihHari === 0 ? 'hari ini' : selisihHari === 1 ? 'besok' : `${HARI_S[d.getDay()]}, ${d.getDate()} ${BULAN_S[d.getMonth()]}`;
+  return `${hari} pukul ${jamTitik(ms)}`;
+}
+function lamaTunggu(ms) {
+  const m = Math.ceil(ms / 60000);
+  if (ms < 120000) return Math.ceil(ms / 1000) + ' detik';
+  if (m < 60) return m + ' menit';
+  const j = Math.floor(m / 60), sm = m % 60;
+  if (j < 24) return j + ' jam' + (sm ? ' ' + sm + ' menit' : '');
+  const h = Math.floor(j / 24); return h + ' hari' + (j % 24 ? ' ' + (j % 24) + ' jam' : '');
+}
+function menitKerja(u, geser) {
+  if (!u.jadwal_selesai) return u.durasi;
+  return Math.max(0, Math.min(u.durasi, Math.floor((u.jadwal_selesai - Date.now() - geser) / 60000)));
 }
 
 // ---------------- lembar ujian
@@ -111,7 +156,7 @@ async function buka(id) {
   S.ujianId = id; S.idx = 0;
   $('#keluarSEB').classList.add('hidden');
   try { S.data = await api('GET', `/api/siswa/ujian/${id}`); } catch (e) { toast(e.message, 'error'); return daftar(); }
-  if (S.data.selesai) return hasil(S.data);
+  if (S.data.selesai) { bukaKunci(); return hasil(S.data); }
   $('#judul').textContent = S.data.ujian.judul;
   S.sampai = Date.now() + S.data.sisa_ms;
   const pertamaKosong = S.data.soal.findIndex((s) => !S.data.jawaban[s.id]);
@@ -119,6 +164,7 @@ async function buka(id) {
   try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch {}
   startTimer();
   render();
+  if (S.data.terkunci) kunciUjian({ jumlah: S.data.keluar.jumlah }); else bukaKunci();
 }
 
 // Kotak nomor soal (pola ANBK): biru = dijawab (dengan huruf pilihannya), kuning = ragu-ragu, putih = kosong.
@@ -318,7 +364,7 @@ async function kumpulkan() {
 }
 
 function hasil(r) {
-  stopTimer(); aturProgres();
+  stopTimer(); aturProgres(); bukaKunci(); $('#peringatan')?.remove(); infoKeluar = null;
   S.data = { selesai: true };
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   $('#judul').textContent = 'Ujian selesai';
@@ -355,16 +401,69 @@ function startTimer() {
 }
 function stopTimer() { clearInterval(S.tick); S.tick = null; $('#timer').classList.add('hidden'); }
 
-// ---------------- pengawasan ringan: catat saat siswa meninggalkan halaman ujian
-let terakhirBlur = 0;
+// ---------------- pengawasan: catat saat siswa meninggalkan halaman ujian
+// Saat siswa kembali, tampil layar peringatan yang harus ditutup dengan tombol. Bila guru memasang batas,
+// ujian dikunci (menunggu pengawas) atau dikumpulkan otomatis setelah batas tercapai.
+let terakhirBlur = 0, infoKeluar = null;
+const diHalaman = () => !document.hidden && document.hasFocus();
 function keluarTab() {
-  if (!S.data || S.data.selesai || !S.ujianId || Date.now() - terakhirBlur < 2000) return;
+  if (!S.data || S.data.selesai || !S.ujianId || S.terkunci || Date.now() - terakhirBlur < 2000) return;
   terakhirBlur = Date.now();
-  api('POST', `/api/siswa/ujian/${S.ujianId}/keluar-tab`).catch(() => {});
-  toast('Peringatan: kamu meninggalkan halaman ujian. Ini tercatat oleh pengawas.', 'error');
+  const id = S.ujianId;
+  api('POST', `/api/siswa/ujian/${id}/keluar-tab`).then((r) => {
+    if (r.selesai || id !== S.ujianId) return;
+    infoKeluar = r;
+    if (diHalaman()) tampilPeringatan();
+  }).catch(() => {});
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) keluarTab(); });
+function kembaliKeHalaman() { if (infoKeluar && diHalaman()) tampilPeringatan(); }
+function tampilPeringatan() {
+  const r = infoKeluar; infoKeluar = null;
+  if (!r || !S.data || S.data.selesai) return;
+  if (r.tindakan === 'dikumpulkan') {
+    $('#peringatan')?.remove();
+    S.pending.clear(); stopTimer();
+    toast('Ujianmu dikumpulkan otomatis karena terlalu sering keluar dari halaman ujian.', 'error');
+    return buka(S.ujianId);
+  }
+  if (r.tindakan === 'dikunci') return kunciUjian(r);
+  const sisa = r.batas ? r.batas - r.jumlah : 0;
+  const akibat = r.aksi === 'kumpul' ? 'dikumpulkan otomatis' : 'dikunci sampai pengawas membukanya';
+  let el = $('#peringatan');
+  if (!el) { el = document.createElement('div'); el.id = 'peringatan'; el.className = 'layar-tegur'; document.body.appendChild(el); }
+  el.innerHTML = `<div class="tegur-kotak" role="alertdialog" aria-modal="true" aria-labelledby="tegurJudul" aria-describedby="tegurIsi">
+      <div class="tegur-angka" aria-hidden="true">${r.jumlah}×</div>
+      <h2 id="tegurJudul">Kamu keluar dari halaman ujian</h2>
+      <p id="tegurIsi">Ini yang ke-<b>${r.jumlah}</b> kali, dan sudah tercatat oleh pengawas.
+        ${r.batas ? (sisa === 1 ? `<br><b>Sekali lagi keluar, ujianmu akan ${akibat}.</b>` : `<br>Jika keluar ${sisa} kali lagi, ujianmu akan ${akibat}.`) : ''}</p>
+      <button class="btn primary lg block" id="tegurOk">Kembali mengerjakan</button></div>`;
+  $('#tegurOk').onclick = () => el.remove();
+  setTimeout(() => $('#tegurOk')?.focus(), 30);
+}
+function kunciUjian(r) {
+  S.terkunci = true;
+  $('#peringatan')?.remove();
+  let el = $('#terkunci');
+  if (!el) { el = document.createElement('div'); el.id = 'terkunci'; el.className = 'layar-tegur kunci'; document.body.appendChild(el); }
+  el.innerHTML = `<div class="tegur-kotak" role="alertdialog" aria-modal="true" aria-labelledby="kunciJudul">
+      <svg class="tegur-ikon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg>
+      <h2 id="kunciJudul">Ujianmu dikunci</h2>
+      <p>Kamu keluar dari halaman ujian <b>${r.jumlah}</b> kali. Angkat tangan dan minta pengawas membuka kuncinya.</p>
+      <p class="muted small">Jawabanmu aman tersimpan. Waktu ujian tetap berjalan. Halaman ini terbuka sendiri setelah kunci dibuka.</p></div>`;
+  clearInterval(S.cekKunci);
+  S.cekKunci = setInterval(async () => {
+    if (!S.ujianId) return clearInterval(S.cekKunci);
+    try {
+      const d = await api('GET', `/api/siswa/ujian/${S.ujianId}`);
+      if (d.selesai) { bukaKunci(); stopTimer(); return hasil(d); }
+      if (!d.terkunci) { bukaKunci(); if (typeof d.sisa_ms === 'number') S.sampai = Date.now() + d.sisa_ms; toast('Kunci dibuka. Silakan lanjutkan.'); kirimPending(); }
+    } catch {}
+  }, 4000);
+}
+function bukaKunci() { S.terkunci = false; clearInterval(S.cekKunci); $('#terkunci')?.remove(); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) keluarTab(); else kembaliKeHalaman(); });
 window.addEventListener('blur', keluarTab);
+window.addEventListener('focus', kembaliKeHalaman);
 window.addEventListener('beforeunload', (e) => { if (S.data && !S.data.selesai && S.ujianId) { e.preventDefault(); e.returnValue = ''; } });
 
 init().catch((e) => { $('#view').innerHTML = `<div class="alert error">${esc(e.message)}</div>`; });

@@ -41,7 +41,12 @@
           </div>
           <div class="field">
             <label for="p">Password</label>
-            <input type="password" id="p" name="password" required>
+            <div class="pass-wrap">
+              <input type="password" id="p" name="password" required autocomplete="current-password">
+              <button type="button" class="mata" id="mata" aria-label="Tampilkan password" aria-pressed="false" aria-controls="p">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="coret" d="M4 4l16 16"/></svg>
+              </button>
+            </div>
           </div>
           <div id="err" class="alert error hidden" role="alert"></div>
           <button class="btn primary block lg" style="margin-top:.5rem">Masuk</button>
@@ -63,7 +68,17 @@ $$('.tabs button').forEach((b) => b.onclick = () => {
   $('#err').classList.add('hidden');
   $('#u').focus();
 });
+// Tombol mata: tampilkan / sembunyikan password
+$('#mata').onclick = () => {
+  const lihat = $('#p').type === 'password';
+  $('#p').type = lihat ? 'text' : 'password';
+  $('#mata').setAttribute('aria-pressed', lihat);
+  $('#mata').setAttribute('aria-label', lihat ? 'Sembunyikan password' : 'Tampilkan password');
+  $('#mata').classList.toggle('on', lihat);
+  $('#p').focus();
+};
 $('#f').onsubmit = async (e) => {
+  $('#p').type = 'password'; $('#mata').classList.remove('on'); $('#mata').setAttribute('aria-pressed', 'false'); $('#mata').setAttribute('aria-label', 'Tampilkan password');
   e.preventDefault();
   const btn = $('button.primary', e.target);
   btn.disabled = true; btn.textContent = 'Memeriksa…';

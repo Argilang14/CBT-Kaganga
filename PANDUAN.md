@@ -1,4 +1,4 @@
-# CBT Sekolah v2.6 — Panduan Pemakaian
+# CBT Sekolah v2.6.1 — Panduan Pemakaian
 
 Aplikasi ujian online (Computer Based Test) yang servernya berjalan di **satu PC server di sekolah**.
 Siswa mengerjakan lewat browser (Chrome/Edge/HP Android) yang tersambung ke **WiFi/LAN sekolah yang sama**.
@@ -45,6 +45,11 @@ Admin membuat akun di menu **Pengguna**. Admin juga bisa memindahkan kepemilikan
 
 1. **Identitas Sekolah** — nama, NPSN, alamat, kota, tahun ajaran, semester, kepala sekolah + NIP, dan **logo**.
    Tampil di halaman login, kartu peserta, daftar hadir, berita acara, dan rekap nilai.
+   - Bagian **Kop surat** mengatur kop dokumen cetak: baris instansi 1 & 2 (mis. kementerian dan pusat diklat),
+     nama sekolah lengkap, baris alamat, dan **logo kanan**. Logo sekolah di atas menjadi logo kiri.
+     Kop dicetak dengan garis ganda di bawahnya; ukuran huruf dikecilkan otomatis agar tiap baris muat satu baris di A4.
+   - Lihat hasilnya di **Pratinjau** sebelum menyimpan. Pakai file logo yang tajam (PNG latar transparan/putih),
+     bukan potongan dari tangkapan layar.
 2. **Pengguna** — buat akun untuk guru dan pengawas.
 3. **Data Siswa** — tambah manual atau **Impor CSV/Excel** (kolom `nis ; nama ; kelas ; password`, password boleh kosong).
    Lalu **Cetak kartu login** (bisa per kelas).
@@ -60,6 +65,13 @@ Admin membuat akun di menu **Pengguna**. Admin juga bisa memindahkan kepemilikan
 - **Cara menghitung nilai**: poin yang diperoleh ÷ total poin semua soal × 100.
   Contoh: 20 soal PG × 2 poin + 2 essay × 10 poin = 60 poin. Siswa mendapat 45 poin → nilai 75.
 - **Salin ujian** (di menu *Atur*) untuk memakai ulang soal tahun lalu atau membuat versi kelas lain.
+- **Jadwal ujian** (di menu *Atur*, bagian *Jadwal ujian*): centang **Buka dan tutup otomatis sesuai jadwal**, lalu isi
+  waktu dibuka dan ditutup. Ujian terbuka sendiri pada waktunya dan tertutup sendiri di akhir jadwal.
+  - Sebelum jadwal, siswa melihat kartu ujian **Terjadwal** dengan hitung mundur; halaman memuat ulang sendiri saat ujian terbuka.
+  - Waktu mengerjakan tidak melewati akhir jadwal. Contoh: jadwal 07.30–09.00, durasi 60 menit, siswa mulai 08.15 → waktunya 45 menit.
+  - Setelah jadwal lewat, siswa yang belum mulai tidak bisa mulai lagi. Siswa yang sedang mengerjakan tetap bisa menyelesaikan sisa waktunya.
+  - Pengawas tetap bisa menahan ujian dengan mematikan saklar, dan siswa tetap butuh token.
+  - *Salin ujian* tidak ikut menyalin jadwal.
 
 ## 5. Saat ujian berlangsung (Pengawas)
 
@@ -67,9 +79,18 @@ Admin membuat akun di menu **Pengguna**. Admin juga bisa memindahkan kepemilikan
 2. Tulis di papan: **alamat server** dan **token**.
 3. Siswa: buka alamat → login NIS & password → masukkan token → **Mulai**.
 4. Tab **Pantau & Hasil** (diperbarui tiap 5 detik): status, jumlah terjawab, sisa waktu, dan **berapa kali siswa keluar dari halaman ujian**.
+   - Setiap kali siswa pindah tab atau aplikasi, saat kembali ia melihat layar peringatan berisi jumlah keluarnya dan harus menekan **Kembali mengerjakan**.
+   - Siswa yang baru keluar (2 menit terakhir) atau dikunci ditandai merah dan dinaikkan ke atas daftar.
+   - Guru bisa memasang **batas keluar** di *Atur → Siswa keluar dari halaman ujian*: setelah sekian kali, ujian siswa **dikunci** atau **dikumpulkan otomatis**.
+     Ujian yang dikunci dibuka pengawas dengan tombol **Buka kunci** di Pantau. Waktu tetap berjalan selama terkunci, jadi tambah waktu bila perlu.
+     Setelah kunci dibuka, keluar sekali lagi langsung mengunci kembali. Kejadian kunci dan kumpul otomatis tercatat di Riwayat Aktivitas.
    Tombol **Peta jawaban** menampilkan kotak warna per siswa dan per nomor soal: biru = sudah dijawab (saat masih mengerjakan), hijau = benar, merah = salah, oranye = benar sebagian, kuning = essay belum dikoreksi, garis putus = kosong. Baris paling bawah menunjukkan persen siswa yang benar di tiap soal. Benar/salah baru terlihat setelah siswa mengumpulkan.
    Di layar siswa, nomor soal tampil sebagai kotak seperti ANBK (biru = dijawab, kuning = ragu-ragu), dan siswa bisa memperbesar huruf soal dengan tombol A+.
 5. Tab **Cetak Dokumen**: **Daftar hadir** dan **Berita acara** (per kelas, dengan kop sekolah).
+6. **Beranda** menampilkan **Ujian hari ini**: ujian yang berlangsung dan terjadwal, jumlah siswa yang mengerjakan, token,
+   essay yang menunggu koreksi, dan ujian 7 hari ke depan.
+7. Panel guru bisa dipakai dari HP: menu ada di bawah layar (Beranda, Ujian, Siswa, **Lainnya**), dan di tab Pantau
+   setiap siswa tampil sebagai kartu dengan tombol **+ Waktu** dan **Hentikan**.
 
 Perlindungan untuk siswa: jawaban tersimpan setiap klik (otomatis mencoba lagi jika WiFi putus), bisa login ulang
 dan melanjutkan jika HP/browser mati, dikumpulkan otomatis saat waktu habis, satu akun hanya aktif di satu perangkat.

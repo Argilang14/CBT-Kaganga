@@ -13,6 +13,7 @@ Aplikasi ujian berbasis komputer (CBT) yang berjalan di **satu PC server di seko
 
 **Untuk guru**
 - Soal pilihan ganda A–E dan essay, dengan gambar dan poin per soal. Impor soal dari Excel/CSV.
+- Jadwal ujian: ujian terbuka dan tertutup otomatis sesuai jadwal, siswa melihat hitung mundur, dan waktu mengerjakan tidak melewati akhir jadwal.
 - Koreksi essay per soal: Benar, Salah, atau skor sendiri, dengan pedoman jawaban.
 - Nilai = poin diperoleh ÷ total poin × 100. Unduh nilai ke Excel, analisis butir soal, dan rekap cetak.
 

@@ -18,7 +18,7 @@ const os = require('node:os');
 const { exec } = require('node:child_process');
 const { DatabaseSync } = require('node:sqlite');
 
-const VERSI = '2.6.0';
+const VERSI = '2.6.1';
 let IS_SEA = false;
 try { IS_SEA = require('node:sea').isSea(); } catch { /* bukan SEA */ }
 
@@ -117,6 +117,20 @@ function bukaDB() {
       ALTER TABLE ujian ADD COLUMN seb_config_key TEXT NOT NULL DEFAULT '';`);
   }
   if (!kolomAda('sesi', 'seb')) db.exec("ALTER TABLE sesi ADD COLUMN seb TEXT NOT NULL DEFAULT ''");
+  // --- migrasi v2.6.1: jadwal ujian
+  if (!kolomAda('ujian', 'jadwal_mulai')) {
+    db.exec(`ALTER TABLE ujian ADD COLUMN jadwal_mulai INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE ujian ADD COLUMN jadwal_selesai INTEGER NOT NULL DEFAULT 0;`);
+  }
+  // --- migrasi v2.6.1: batas keluar tab (0 = tidak dibatasi), lalu kunci atau kumpulkan otomatis
+  if (!kolomAda('ujian', 'batas_keluar')) {
+    db.exec(`ALTER TABLE ujian ADD COLUMN batas_keluar INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE ujian ADD COLUMN aksi_keluar TEXT NOT NULL DEFAULT 'kunci';`);
+  }
+  if (!kolomAda('peserta', 'terkunci')) {
+    db.exec(`ALTER TABLE peserta ADD COLUMN terkunci INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE peserta ADD COLUMN keluar_terakhir INTEGER NOT NULL DEFAULT 0;`);
+  }
   if (tabelAda('admin')) {
     tx(() => {
       db.exec(`INSERT OR IGNORE INTO pengguna (username, nama, role, pass)
@@ -168,12 +182,15 @@ if (process.argv.includes('--reset-admin')) {
 }
 
 // ---------------------------------------------------------------- pengaturan & aktivitas
-const IDENTITAS = ['nama_sekolah', 'npsn', 'alamat', 'kota', 'tahun_ajaran', 'semester', 'kepala_sekolah', 'nip_kepala', 'logo', 'domain'];
+// kop_*: isi kop surat cetakan (baris instansi di atas nama sekolah, nama lengkap, baris alamat); logo2 = logo kanan kop.
+const IDENTITAS = ['nama_sekolah', 'npsn', 'alamat', 'kota', 'tahun_ajaran', 'semester', 'kepala_sekolah', 'nip_kepala', 'logo', 'domain',
+  'kop_baris1', 'kop_baris2', 'kop_nama', 'kop_alamat', 'logo2'];
 function identitas() {
   const o = Object.fromEntries(IDENTITAS.map((k) => [k, '']));
   for (const r of all('SELECT key, value FROM pengaturan')) if (r.key in o) o[r.key] = r.value;
   if (!o.nama_sekolah) o.nama_sekolah = 'Nama Sekolah';
   o.logo_url = o.logo ? `/gambar/${o.logo}` : '';
+  o.logo2_url = o.logo2 ? `/gambar/${o.logo2}` : '';
   return o;
 }
 function catat(ctx, aksi) {
@@ -296,6 +313,26 @@ function cekSEB(ctx, u) {
     : 'Ujian ini wajib dikerjakan di aplikasi Safe Exam Browser. Tekan tombol "Buka di Safe Exam Browser" di daftar ujian.');
 }
 
+// ---------------------------------------------------------------- jadwal ujian
+// jadwal_mulai/jadwal_selesai (ms, 0 = tanpa jadwal). Ujian berjadwal terbuka otomatis di dalam rentang
+// jadwal selama saklar "aktif" menyala; pengawas tetap bisa menutupnya kapan saja.
+function adaJadwal(u) { return !!(u.jadwal_mulai && u.jadwal_selesai); }
+function fasePerJadwal(u, now = Date.now()) {
+  if (!adaJadwal(u)) return null;
+  return now < u.jadwal_mulai ? 'akan' : now >= u.jadwal_selesai ? 'lewat' : 'berlangsung';
+}
+function ujianTerbuka(u, now = Date.now()) {
+  if (!u.aktif) return false;
+  const f = fasePerJadwal(u, now);
+  return f === null || f === 'berlangsung';
+}
+const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+function waktuID(ms) {
+  const d = new Date(ms), z = (n) => String(n).padStart(2, '0');
+  return `${HARI[d.getDay()]}, ${d.getDate()} ${BULAN[d.getMonth()]} ${d.getFullYear()} pukul ${z(d.getHours())}.${z(d.getMinutes())}`;
+}
+
 const GRACE_MS = 10_000;
 function cekWaktuHabis(p) {
   if (p && p.selesai == null && Date.now() > p.batas + GRACE_MS) return selesaikan(p);
@@ -377,9 +414,8 @@ function simpanGambar(dataUrl) {
 }
 function bersihkanGambar() {
   // hapus gambar yang tidak dipakai soal/logo dan sudah berumur > 1 hari
-  const logo = get("SELECT value FROM pengaturan WHERE key = 'logo'");
-  run(`DELETE FROM gambar WHERE dibuat < ? AND kode NOT IN (SELECT gambar FROM soal WHERE gambar <> '') AND kode <> ?`,
-    Date.now() - 86400_000, logo ? logo.value : '');
+  run(`DELETE FROM gambar WHERE dibuat < ? AND kode NOT IN (SELECT gambar FROM soal WHERE gambar <> '')
+    AND kode NOT IN (SELECT value FROM pengaturan WHERE key IN ('logo', 'logo2'))`, Date.now() - 86400_000);
 }
 
 // ---------------------------------------------------------------- CSV
@@ -515,7 +551,8 @@ function aksesPeserta(ctx, id, mode) {
 route('GET', /^\/api\/identitas$/, null, async () => {
   const i = identitas();
   return { nama_sekolah: i.nama_sekolah, alamat: i.alamat, kota: i.kota, npsn: i.npsn, tahun_ajaran: i.tahun_ajaran,
-    semester: i.semester, kepala_sekolah: i.kepala_sekolah, nip_kepala: i.nip_kepala, logo_url: i.logo_url, versi: VERSI };
+    semester: i.semester, kepala_sekolah: i.kepala_sekolah, nip_kepala: i.nip_kepala, logo_url: i.logo_url, versi: VERSI,
+    kop_baris1: i.kop_baris1, kop_baris2: i.kop_baris2, kop_nama: i.kop_nama, kop_alamat: i.kop_alamat, logo2_url: i.logo2_url };
 });
 
 // --- auth
@@ -576,6 +613,36 @@ function alamatLAN() {
   }
   return out.sort((a, b) => a.virtual - b.virtual);
 }
+// Agenda beranda: ujian yang berjalan atau terjadwal hari ini, ujian 7 hari ke depan, dan essay yang menunggu koreksi.
+route('GET', /^\/api\/staf\/agenda$/, 'staf', async (ctx) => {
+  const now = Date.now();
+  const awal = new Date(now); awal.setHours(0, 0, 0, 0);
+  const akhir = awal.getTime() + 86400000, pekan = awal.getTime() + 8 * 86400000;
+  const filter = ctx.user.role === 'guru' ? 'WHERE u.pembuat_id = ' + ctx.user.id : '';
+  const list = all(`SELECT u.id, u.judul, u.mapel, u.kelas, u.durasi, u.token, u.aktif, u.jadwal_mulai, u.jadwal_selesai, u.pembuat_id,
+      (SELECT COUNT(*) FROM soal s WHERE s.ujian_id = u.id) jml_soal,
+      (SELECT COUNT(*) FROM peserta p WHERE p.ujian_id = u.id AND p.selesai IS NULL) jml_sedang,
+      (SELECT COUNT(*) FROM peserta p WHERE p.ujian_id = u.id AND p.selesai IS NOT NULL) jml_selesai,
+      (SELECT COUNT(*) FROM soal s WHERE s.ujian_id = u.id AND s.tipe = 'essay') jml_essay
+    FROM ujian u ${filter} ORDER BY u.id DESC`);
+  const bentuk = (u) => ({ id: u.id, judul: u.judul, mapel: u.mapel, kelas: u.kelas, durasi: u.durasi, token: u.token, aktif: u.aktif,
+    jadwal_mulai: u.jadwal_mulai || null, jadwal_selesai: u.jadwal_selesai || null, fase: fasePerJadwal(u, now), terbuka: ujianTerbuka(u, now),
+    jml_soal: u.jml_soal, jml_sedang: u.jml_sedang, jml_selesai: u.jml_selesai });
+  const hariIni = list.filter((u) => ujianTerbuka(u, now) || u.jml_sedang
+    || (adaJadwal(u) && u.jadwal_mulai < akhir && u.jadwal_selesai > awal.getTime()));
+  hariIni.sort((a, b) => (a.jadwal_mulai || 0) - (b.jadwal_mulai || 0));
+  const berikutnya = list.filter((u) => adaJadwal(u) && u.jadwal_mulai >= akhir && u.jadwal_mulai < pekan)
+    .sort((a, b) => a.jadwal_mulai - b.jadwal_mulai).slice(0, 5);
+  const koreksi = [];
+  for (const u of list) {
+    if (!u.jml_essay || !u.jml_selesai) continue;
+    if (ctx.user.role === 'pengawas' || (ctx.user.role === 'guru' && u.pembuat_id !== ctx.user.id)) continue;
+    let n = 0;
+    for (const p of all('SELECT * FROM peserta WHERE ujian_id = ? AND selesai IS NOT NULL', u.id)) n += hitungNilai(p).belum_dikoreksi || 0;
+    if (n) koreksi.push({ id: u.id, judul: u.judul, jumlah: n });
+  }
+  return { sekarang: now, hari_ini: hariIni.map(bentuk), berikutnya: berikutnya.map(bentuk), koreksi };
+});
 route('GET', /^\/api\/staf\/info$/, 'staf', async (ctx) => {
   const milik = ctx.user.role === 'guru' ? ' WHERE pembuat_id = ' + ctx.user.id : '';
   return {
@@ -586,7 +653,7 @@ route('GET', /^\/api\/staf\/info$/, 'staf', async (ctx) => {
     jumlah: {
       siswa: get('SELECT COUNT(*) n FROM siswa').n,
       ujian: get('SELECT COUNT(*) n FROM ujian' + milik).n,
-      ujian_aktif: get('SELECT COUNT(*) n FROM ujian' + (milik ? milik + ' AND' : ' WHERE') + ' aktif = 1').n,
+      ujian_aktif: all('SELECT aktif, jadwal_mulai, jadwal_selesai FROM ujian' + milik).filter((u) => ujianTerbuka(u)).length,
       sedang: get('SELECT COUNT(*) n FROM peserta WHERE selesai IS NULL').n,
     },
   };
@@ -725,7 +792,7 @@ route('POST', /^\/api\/admin\/identitas$/, 'admin', async (ctx) => {
   const b = await ctx.body();
   tx(() => {
     for (const k of IDENTITAS) {
-      if (k === 'logo') continue;
+      if (k === 'logo' || k === 'logo2') continue;
       if (k === 'domain' && k in b) {
         // "https://ujian.sekolah.sch.id/" → "ujian.sekolah.sch.id"
         const d = String(b.domain || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/\/.*$/, '');
@@ -737,6 +804,8 @@ route('POST', /^\/api\/admin\/identitas$/, 'admin', async (ctx) => {
     }
     if (b.logo_data) run("INSERT INTO pengaturan (key, value) VALUES ('logo', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", simpanGambar(b.logo_data));
     if (b.hapus_logo) run("DELETE FROM pengaturan WHERE key = 'logo'");
+    if (b.logo2_data) run("INSERT INTO pengaturan (key, value) VALUES ('logo2', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", simpanGambar(b.logo2_data));
+    if (b.hapus_logo2) run("DELETE FROM pengaturan WHERE key = 'logo2'");
   });
   catat(ctx, 'Memperbarui identitas sekolah');
   return { ok: true };
@@ -846,7 +915,9 @@ route('GET', /^\/api\/staf\/ujian$/, 'staf', async (ctx) => {
       (SELECT COUNT(*) FROM peserta p WHERE p.ujian_id = u.id) jml_peserta,
       (SELECT COUNT(*) FROM peserta p WHERE p.ujian_id = u.id AND p.selesai IS NULL) jml_sedang
     FROM ujian u LEFT JOIN pengguna g ON g.id = u.pembuat_id ${filter} ORDER BY u.id DESC`);
-  return list.map((u) => ({ ...u, boleh_kelola: ctx.user.role === 'admin' || u.pembuat_id === ctx.user.id }));
+  const now = Date.now();
+  return list.map((u) => ({ ...u, terbuka: ujianTerbuka(u, now), fase: fasePerJadwal(u, now), sekarang: now,
+    boleh_kelola: ctx.user.role === 'admin' || u.pembuat_id === ctx.user.id }));
 });
 route('GET', /^\/api\/staf\/ujian\/(\d+)$/, 'staf', async (ctx) => {
   const u = aksesUjian(ctx, ctx.m[1], 'pantau');
@@ -858,7 +929,7 @@ route('GET', /^\/api\/staf\/ujian\/(\d+)$/, 'staf', async (ctx) => {
     ...(domain ? [{ nama: 'domain', virtual: false, ...fileSEB(domain, true) }] : []),
     ...alamatLAN().map((x) => ({ ...x, ...fileSEB(`${x.ip}${PORT === 80 ? '' : ':' + PORT}`, false) })),
   ];
-  return { ...u, seb_file, pembuat_nama: g ? g.nama : '', boleh_kelola: ctx.user.role === 'admin' || u.pembuat_id === ctx.user.id };
+  return { ...u, seb_file, terbuka: ujianTerbuka(u), fase: fasePerJadwal(u), pembuat_nama: g ? g.nama : '', boleh_kelola: ctx.user.role === 'admin' || u.pembuat_id === ctx.user.id };
 });
 route('GET', /^\/api\/staf\/guru$/, 'admin', async () =>
   all("SELECT id, nama, username FROM pengguna WHERE role IN ('guru','admin') AND aktif = 1 ORDER BY nama"));
@@ -876,22 +947,32 @@ route('POST', /^\/api\/staf\/ujian$/, 'kelola', async (ctx) => {
   if (sebMode && !sebPass) sebPass = String(crypto.randomInt(100000, 1000000)); // password keluar SEB dibuat otomatis
   const sebKeluar = 'seb_keluar' in b ? bool(b.seb_keluar) : 1;
   const sebConfigKey = String(b.seb_config_key || '').split(/[\s,;]+/).filter((k) => /^[a-f0-9]{64}$/i.test(k)).join('\n');
+  // Jadwal: keduanya diisi, atau keduanya kosong.
+  const jm = Math.max(0, Math.round(Number(b.jadwal_mulai) || 0)), js = Math.max(0, Math.round(Number(b.jadwal_selesai) || 0));
+  if (!!jm !== !!js) fail(400, 'Isi waktu mulai dan waktu selesai jadwal, atau kosongkan keduanya');
+  if (jm && js <= jm) fail(400, 'Waktu selesai jadwal harus setelah waktu mulai');
+  if (jm && js - jm < 60000) fail(400, 'Rentang jadwal minimal 1 menit');
+  // Batas keluar tab: 0 = hanya dicatat; 1–20 = setelah sekian kali, ujian siswa dikunci atau dikumpulkan.
+  const batasKeluar = Math.max(0, Math.min(20, parseInt(b.batas_keluar, 10) || 0));
+  const aksiKeluar = b.aksi_keluar === 'kumpul' ? 'kumpul' : 'kunci';
   const v = [judul, teks(b.mapel), teks(b.kelas), durasi, token, bool(b.aktif), bool(b.acak_soal), bool(b.acak_opsi), bool(b.tampil_nilai),
-    sebMode, sebPass, sebKeluar, sebConfigKey];
+    sebMode, sebPass, sebKeluar, sebConfigKey, jm, js, batasKeluar, aksiKeluar];
+  const ketJadwal = jm ? `jadwal ${waktuID(jm)} s.d. ${waktuID(js)}` : 'tanpa jadwal';
   if (b.id) {
     const u = aksesUjian(ctx, b.id, 'kelola');
     if (ctx.user.role !== 'admin') pembuat = u.pembuat_id;
     run(`UPDATE ujian SET judul=?, mapel=?, kelas=?, durasi=?, token=?, aktif=?, acak_soal=?, acak_opsi=?, tampil_nilai=?,
-      seb_mode=?, seb_pass=?, seb_keluar=?, seb_config_key=?, pembuat_id=?, seb_kunci=CASE WHEN seb_kunci='' THEN ? ELSE seb_kunci END WHERE id=?`,
+      seb_mode=?, seb_pass=?, seb_keluar=?, seb_config_key=?, jadwal_mulai=?, jadwal_selesai=?, batas_keluar=?, aksi_keluar=?, pembuat_id=?, seb_kunci=CASE WHEN seb_kunci='' THEN ? ELSE seb_kunci END WHERE id=?`,
     ...v, pembuat, acakKata(10).toLowerCase(), u.id);
     catat(ctx, `Mengubah pengaturan ujian "${judul}"`);
+    if (u.jadwal_mulai !== jm || u.jadwal_selesai !== js) catat(ctx, `Mengatur ujian "${judul}": ${ketJadwal}`);
     if (u.seb_mode !== sebMode) catat(ctx, `${sebMode ? 'Mewajibkan' : 'Tidak lagi mewajibkan'} Safe Exam Browser untuk ujian "${judul}"`);
     return { ok: true, id: u.id };
   }
   const r = run(`INSERT INTO ujian (judul, mapel, kelas, durasi, token, aktif, acak_soal, acak_opsi, tampil_nilai,
-    seb_mode, seb_pass, seb_keluar, seb_config_key, pembuat_id, dibuat, seb_kunci) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    seb_mode, seb_pass, seb_keluar, seb_config_key, jadwal_mulai, jadwal_selesai, batas_keluar, aksi_keluar, pembuat_id, dibuat, seb_kunci) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   ...v, pembuat, Date.now(), acakKata(10).toLowerCase());
-  catat(ctx, `Membuat ujian "${judul}"`);
+  catat(ctx, `Membuat ujian "${judul}"` + (jm ? ` (${ketJadwal})` : ''));
   return { ok: true, id: Number(r.lastInsertRowid) };
 });
 route('POST', /^\/api\/staf\/ujian\/(\d+)\/aktif$/, 'staf', async (ctx) => {
@@ -913,9 +994,9 @@ route('POST', /^\/api\/staf\/ujian\/(\d+)\/salin$/, 'kelola', async (ctx) => {
   const u = aksesUjian(ctx, ctx.m[1], 'kelola');
   const id = tx(() => {
     const r = run(`INSERT INTO ujian (judul, mapel, kelas, durasi, token, aktif, acak_soal, acak_opsi, tampil_nilai, pembuat_id, dibuat,
-        seb_mode, seb_pass, seb_keluar, seb_config_key, seb_kunci) VALUES (?,?,?,?,?,0,?,?,?,?,?,?,?,?,?,?)`,
+        seb_mode, seb_pass, seb_keluar, seb_config_key, seb_kunci, batas_keluar, aksi_keluar) VALUES (?,?,?,?,?,0,?,?,?,?,?,?,?,?,?,?,?,?)`,
       u.judul + ' (salinan)', u.mapel, u.kelas, u.durasi, acakKata(6), u.acak_soal, u.acak_opsi, u.tampil_nilai, ctx.user.role === 'admin' ? u.pembuat_id : ctx.user.id, Date.now(),
-      u.seb_mode, u.seb_pass, u.seb_keluar, '', acakKata(10).toLowerCase());
+      u.seb_mode, u.seb_pass, u.seb_keluar, '', acakKata(10).toLowerCase(), u.batas_keluar, u.aksi_keluar);
     const baru = Number(r.lastInsertRowid);
     run(`INSERT INTO soal (ujian_id, urutan, pertanyaan, gambar, a, b, c, d, e, kunci, tipe, poin, pedoman)
          SELECT ?, urutan, pertanyaan, gambar, a, b, c, d, e, kunci, tipe, poin, pedoman FROM soal WHERE ujian_id = ?`, baru, u.id);
@@ -1044,7 +1125,8 @@ function dataPeserta(ujianId) {
       id: r.id, nis: r.nis, nama: r.nama, kelas: r.kelas, mulai: r.mulai, batas: r.batas, selesai: r.selesai,
       terjawab: Object.values(jaw).filter((x) => String(x).trim()).length, jml_soal: jmlSoal,
       benar, nilai, dapat: h ? h.dapat : null, total_poin: h ? h.total_poin : null, belum_dikoreksi: h ? h.belum_dikoreksi : 0,
-      keluar_tab: r.keluar_tab, status: r.selesai != null ? 'selesai' : 'mengerjakan',
+      keluar_tab: r.keluar_tab, keluar_terakhir: r.keluar_terakhir || null, terkunci: !!r.terkunci && r.selesai == null,
+      status: r.selesai != null ? 'selesai' : 'mengerjakan',
       peta: petaPeserta(r, r.selesai != null),
     };
   });
@@ -1073,6 +1155,12 @@ route('POST', /^\/api\/staf\/peserta\/(\d+)\/tambah-waktu$/, 'staf', async (ctx)
   const m = Math.max(1, Math.min(300, parseInt(menit, 10) || 5));
   run('UPDATE peserta SET batas = ?, selesai = NULL, benar = NULL, nilai = NULL WHERE id = ?', Math.max(p.batas, Date.now()) + m * 60000, p.id);
   catat(ctx, `Menambah waktu ${m} menit untuk ${nama} pada "${u.judul}"`);
+  return { ok: true };
+});
+route('POST', /^\/api\/staf\/peserta\/(\d+)\/buka-kunci$/, 'staf', async (ctx) => {
+  const { p, u, nama } = aksesPeserta(ctx, ctx.m[1], 'pantau');
+  run('UPDATE peserta SET terkunci = 0 WHERE id = ?', p.id);
+  catat(ctx, `Membuka kunci ujian ${nama} pada "${u.judul}" (keluar tab ${p.keluar_tab}×)`);
   return { ok: true };
 });
 route('POST', /^\/api\/staf\/peserta\/(\d+)\/selesaikan$/, 'staf', async (ctx) => {
@@ -1201,13 +1289,18 @@ function siswaIni(ctx) { return get('SELECT * FROM siswa WHERE id = ?', ctx.sesi
 route('GET', /^\/api\/siswa\/ujian$/, 'siswa', async (ctx) => {
   const s = siswaIni(ctx);
   const daftar = [];
+  const now = Date.now();
   for (const u of all('SELECT u.*, (SELECT COUNT(*) FROM soal WHERE ujian_id = u.id) jml_soal FROM ujian u ORDER BY u.id DESC')) {
     const p = cekWaktuHabis(get('SELECT * FROM peserta WHERE ujian_id = ? AND siswa_id = ?', u.id, s.id));
-    if (!p && (!u.aktif || !siswaBoleh(u, s) || !u.jml_soal)) continue;
+    const fase = fasePerJadwal(u, now);
+    // Belum mulai: tampil jika terbuka sekarang, atau terjadwal nanti (terkunci sampai waktunya).
+    if (!p && (!u.aktif || !siswaBoleh(u, s) || !u.jml_soal || fase === 'lewat')) continue;
     if (p && !u.aktif && p.selesai == null) continue;
     const menunggu = !!(p && p.selesai != null && hitungNilai(p).belum_dikoreksi);
     daftar.push({
       id: u.id, judul: u.judul, mapel: u.mapel, durasi: u.durasi, jml_soal: u.jml_soal,
+      jadwal_mulai: u.jadwal_mulai || null, jadwal_selesai: u.jadwal_selesai || null,
+      terjadwal: !p && fase === 'akan', sekarang: now, batas_keluar: u.batas_keluar, aksi_keluar: u.aksi_keluar,
       seb_wajib: !!u.seb_mode, seb_ok: sebLolos(ctx.sesi, u), di_seb: !!JSON.parse(ctx.sesi.seb || '{}').d,
       seb_file: u.seb_mode ? `/seb/${u.id}-${u.seb_kunci}.seb` : '',
       status: !p ? 'belum' : p.selesai == null ? 'mengerjakan' : 'selesai',
@@ -1228,6 +1321,9 @@ route('POST', /^\/api\/siswa\/ujian\/(\d+)\/mulai$/, 'siswa', async (ctx) => {
     cekSEB(ctx, u);
     return { ok: true };
   }
+  const now = Date.now(), fase = fasePerJadwal(u, now);
+  if (fase === 'akan') fail(400, `Ujian ini baru bisa dimulai ${waktuID(u.jadwal_mulai)}`);
+  if (fase === 'lewat') fail(400, `Jadwal ujian ini sudah berakhir ${waktuID(u.jadwal_selesai)}`);
   if (u.aktif && siswaBoleh(u, s)) cekSEB(ctx, u);
   if (!u.aktif) fail(400, 'Ujian belum dibuka oleh pengawas');
   if (!siswaBoleh(u, s)) fail(403, 'Ujian ini bukan untuk kelasmu');
@@ -1240,10 +1336,12 @@ route('POST', /^\/api\/siswa\/ujian\/(\d+)\/mulai$/, 'siswa', async (ctx) => {
     const ada = OPSI.filter((k) => x[k.toLowerCase()]);
     opsi[x.id] = (u.acak_opsi ? acak(ada) : ada).join('');
   }
-  const now = Date.now();
+  // Waktu mengerjakan tidak melewati akhir jadwal: siswa yang datang terlambat mendapat sisa waktu jadwal.
+  let batas = now + u.durasi * 60000;
+  if (adaJadwal(u)) batas = Math.min(batas, u.jadwal_selesai);
   try {
     run('INSERT INTO peserta (ujian_id, siswa_id, mulai, batas, urutan_soal, urutan_opsi) VALUES (?,?,?,?,?,?)',
-      u.id, s.id, now, now + u.durasi * 60000, JSON.stringify(urutan), JSON.stringify(opsi));
+      u.id, s.id, now, batas, JSON.stringify(urutan), JSON.stringify(opsi));
   } catch (e) { if (!/UNIQUE/.test(e.message)) throw e; }
   return { ok: true };
 });
@@ -1281,7 +1379,8 @@ route('GET', /^\/api\/siswa\/ujian\/(\d+)$/, 'siswa', async (ctx) => {
   // Poin hanya ditampilkan bila ada soal essay atau poinnya tidak sama semua.
   const tampilPoin = soal.some((s) => s.tipe === 'essay') || new Set(soal.map((s) => s.poin)).size > 1;
   return {
-    selesai: false, tampil_poin: tampilPoin,
+    selesai: false, tampil_poin: tampilPoin, terkunci: !!p.terkunci,
+    keluar: { jumlah: p.keluar_tab, batas: u.batas_keluar, aksi: u.aksi_keluar },
     ujian: { id: u.id, judul: u.judul, mapel: u.mapel, durasi: u.durasi },
     siswa: { nama: s.nama, nis: s.nis, kelas: s.kelas },
     sisa_ms: Math.max(0, p.batas - Date.now()),
@@ -1292,6 +1391,7 @@ route('POST', /^\/api\/siswa\/ujian\/(\d+)\/jawab$/, 'siswa', async (ctx) => {
   const { u, p } = pesertaIni(ctx);
   if (p.selesai != null) return hasilSelesai(u, p);
   if (Date.now() > p.batas + GRACE_MS) fail(400, 'Waktu ujian sudah habis');
+  if (p.terkunci) fail(423, 'Ujianmu dikunci. Minta pengawas membuka kuncinya.');
   cekSEB(ctx, u);
   const b = await ctx.body();
   const soal = get('SELECT id, tipe FROM soal WHERE id = ? AND ujian_id = ?', num(b.soal_id), u.id) || fail(404, 'Soal tidak ditemukan');
@@ -1317,9 +1417,21 @@ route('POST', /^\/api\/siswa\/ujian\/(\d+)\/selesai$/, 'siswa', async (ctx) => {
   return hasilSelesai(u, p.selesai != null ? p : selesaikan(p));
 });
 route('POST', /^\/api\/siswa\/ujian\/(\d+)\/keluar-tab$/, 'siswa', async (ctx) => {
-  const { p } = pesertaIni(ctx);
-  if (p.selesai == null) run('UPDATE peserta SET keluar_tab = keluar_tab + 1 WHERE id = ?', p.id);
-  return { ok: true };
+  const { s, u, p } = pesertaIni(ctx);
+  if (p.selesai != null) return { selesai: true };
+  const info = (jumlah, tindakan = null) => ({ jumlah, batas: u.batas_keluar, aksi: u.aksi_keluar, tindakan });
+  if (p.terkunci) return info(p.keluar_tab, 'dikunci'); // sudah dikunci: tidak dihitung lagi
+  const jumlah = p.keluar_tab + 1;
+  run('UPDATE peserta SET keluar_tab = ?, keluar_terakhir = ? WHERE id = ?', jumlah, Date.now(), p.id);
+  if (!u.batas_keluar || jumlah < u.batas_keluar) return info(jumlah);
+  if (u.aksi_keluar === 'kumpul') {
+    selesaikan({ ...p, keluar_tab: jumlah }, Date.now());
+    catat({ user: { username: s.nis, nama: s.nama } }, `Ujian "${u.judul}" dikumpulkan otomatis: ${s.nama} keluar dari halaman ujian ${jumlah}×`);
+    return info(jumlah, 'dikumpulkan');
+  }
+  run('UPDATE peserta SET terkunci = 1 WHERE id = ?', p.id);
+  catat({ user: { username: s.nis, nama: s.nama } }, `Ujian "${u.judul}" dikunci: ${s.nama} keluar dari halaman ujian ${jumlah}×`);
+  return info(jumlah, 'dikunci');
 });
 
 // ---------------------------------------------------------------- server

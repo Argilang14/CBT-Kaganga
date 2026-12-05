@@ -1,6 +1,6 @@
 {
   "name": "cbt-sekolah",
-  "version": "2.6.0",
+  "version": "2.6.1",
   "description": "Server ujian online (CBT) untuk jaringan lokal sekolah",
   "private": true,
   "main": "server.js",
