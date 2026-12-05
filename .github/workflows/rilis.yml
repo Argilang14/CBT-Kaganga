@@ -1,0 +1,48 @@
+# Membuat CBT-Sekolah.exe dan menerbitkannya sebagai rilis GitHub.
+# Dipicu saat tag versi di-push, misalnya:  git tag v2.6.0  lalu  git push origin v2.6.0
+# Server sekolah mendeteksi rilis ini di menu "Pembaruan Aplikasi".
+name: Rilis
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Cek nomor versi sama dengan tag
+        shell: pwsh
+        run: |
+          $tag = '${{ github.ref_name }}'.TrimStart('v')
+          $versi = (Select-String -Path server.js -Pattern "const VERSI = '([^']+)'").Matches[0].Groups[1].Value
+          if ($tag -ne $versi) { Write-Error "Tag v$tag tidak sama dengan VERSI '$versi' di server.js"; exit 1 }
+
+      - run: npm ci
+
+      - run: node build.js
+
+      - name: Hitung SHA-256
+        shell: pwsh
+        run: |
+          $h = (Get-FileHash dist/CBT-Sekolah.exe -Algorithm SHA256).Hash.ToLower()
+          "$h  CBT-Sekolah.exe" | Out-File -Encoding ascii -NoNewline dist/CBT-Sekolah.exe.sha256
+          Copy-Item PANDUAN.md dist/PANDUAN.md
+          Get-Content dist/CBT-Sekolah.exe.sha256
+
+      - name: Terbitkan rilis
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create '${{ github.ref_name }}' dist/CBT-Sekolah.exe dist/CBT-Sekolah.exe.sha256 dist/PANDUAN.md `
+            --title 'CBT Sekolah ${{ github.ref_name }}' --generate-notes

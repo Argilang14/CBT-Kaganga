@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 /*
  * CBT Sekolah — server ujian online untuk jaringan lokal (LAN) sekolah.
  * Tanpa dependensi: hanya modul bawaan Node.js (http, sqlite, crypto).
@@ -18,7 +18,7 @@ const os = require('node:os');
 const { exec } = require('node:child_process');
 const { DatabaseSync } = require('node:sqlite');
 
-const VERSI = '2.5.0';
+const VERSI = '2.6.0';
 let IS_SEA = false;
 try { IS_SEA = require('node:sea').isSea(); } catch { /* bukan SEA */ }
 
@@ -591,6 +591,131 @@ route('GET', /^\/api\/staf\/info$/, 'staf', async (ctx) => {
     },
   };
 });
+// ---------------------------------------------------------------- pembaruan aplikasi (GitHub Releases)
+// Server memeriksa rilis terbaru di GitHub. Admin bisa mengunduh dan memasangnya dari panel:
+// exe baru diunduh, dicek SHA-256, data di-backup, exe lama diganti, lalu server menyala ulang sendiri.
+const UPDATE_REPO = process.env.CBT_UPDATE_REPO || 'Argilang14/CBT-Kaganga';
+const UPDATE_API = process.env.CBT_UPDATE_API || `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
+const UPD = { dicek: 0, rilis: null, galat: null, proses: null };
+const angkaVersi = (v) => String(v || '').replace(/^v/i, '').split(/[.-]/).slice(0, 3).map((x) => parseInt(x, 10) || 0);
+function lebihBaru(a, b) {
+  const x = angkaVersi(a), y = angkaVersi(b);
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+  return false;
+}
+const siswaSedangUjian = () => get('SELECT COUNT(*) n FROM peserta WHERE selesai IS NULL AND batas > ?', Date.now()).n;
+async function cekUpdate(paksa = false) {
+  if (!paksa && UPD.dicek && Date.now() - UPD.dicek < 6 * 3600_000) return UPD;
+  try {
+    const r = await fetch(UPDATE_API, { headers: { 'User-Agent': 'CBT-Sekolah-updater', Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(10_000) });
+    if (r.status === 404) throw new Error('Belum ada rilis di GitHub');
+    if (!r.ok) throw new Error(`GitHub menjawab ${r.status}`);
+    const j = await r.json();
+    const aset = (re) => (j.assets || []).find((a) => re.test(a.name));
+    const exe = aset(/\.exe$/i), sha = aset(/\.sha256$/i);
+    UPD.rilis = {
+      versi: String(j.tag_name || '').replace(/^v/i, ''), judul: j.name || j.tag_name, catatan: String(j.body || '').slice(0, 6000),
+      tanggal: j.published_at, url: j.html_url,
+      exe: exe ? { url: exe.browser_download_url, ukuran: exe.size } : null, sha: sha ? { url: sha.browser_download_url } : null,
+    };
+    UPD.galat = null;
+  } catch (e) {
+    UPD.galat = e.name === 'TimeoutError' || /fetch failed|ENOTFOUND|ECONN|EAI_AGAIN/i.test(e.message + (e.cause?.code || ''))
+      ? 'Tidak bisa terhubung ke GitHub. Periksa koneksi internet PC server.' : e.message;
+  }
+  UPD.dicek = Date.now();
+  return UPD;
+}
+function statusUpdate() {
+  const r = UPD.rilis;
+  return {
+    versi: VERSI, repo: UPDATE_REPO, dicek: UPD.dicek, galat: UPD.galat, proses: UPD.proses,
+    rilis: r, ada_baru: !!(r && lebihBaru(r.versi, VERSI)),
+    bisa_pasang: IS_SEA && process.platform === 'win32', siswa_ujian: siswaSedangUjian(),
+  };
+}
+route('GET', /^\/api\/admin\/update$/, 'admin', async (ctx) => {
+  await cekUpdate(ctx.url.searchParams.get('cek') === '1');
+  return statusUpdate();
+});
+route('POST', /^\/api\/admin\/update\/pasang$/, 'admin', async (ctx) => {
+  if (UPD.proses && !UPD.proses.galat) fail(409, 'Pembaruan sedang berjalan');
+  if (!(IS_SEA && process.platform === 'win32')) fail(400, 'Pembaruan otomatis hanya bisa dari CBT-Sekolah.exe di Windows');
+  await cekUpdate(true);
+  const r = UPD.rilis;
+  if (!r) fail(400, UPD.galat || 'Belum ada rilis');
+  if (!lebihBaru(r.versi, VERSI)) fail(400, `Versi ${VERSI} sudah yang terbaru`);
+  if (!r.exe || !r.sha) fail(400, 'Rilis ini tidak berisi CBT-Sekolah.exe dan file .sha256');
+  const n = siswaSedangUjian();
+  if (n) fail(409, `${n} siswa sedang mengerjakan ujian. Pasang pembaruan setelah ujian selesai.`);
+  UPD.proses = { tahap: 'unduh', persen: 0, versi: r.versi, galat: null };
+  catat(ctx, `Memulai pembaruan aplikasi dari v${VERSI} ke v${r.versi}`);
+  pasangUpdate(r).catch((e) => {
+    UPD.proses = { ...UPD.proses, galat: e.message };
+    console.error('Pembaruan gagal:', e.message);
+    catat({}, `Pembaruan ke v${r.versi} gagal: ${e.message}`);
+  });
+  return { ok: true };
+});
+async function pasangUpdate(r) {
+  const exe = process.execPath;
+  const baru = path.join(BASE_DIR, 'CBT-Sekolah.baru.exe');
+  const lama = exe.replace(/\.exe$/i, '') + '.lama.exe';
+  // 1. unduh exe sambil menghitung SHA-256
+  const res = await fetch(r.exe.url, { headers: { 'User-Agent': 'CBT-Sekolah-updater' }, signal: AbortSignal.timeout(30 * 60_000) });
+  if (!res.ok || !res.body) throw new Error(`Gagal mengunduh (${res.status})`);
+  const total = Number(res.headers.get('content-length')) || r.exe.ukuran || 0;
+  const hash = crypto.createHash('sha256');
+  const out = fs.createWriteStream(baru);
+  let didapat = 0, awal = null;
+  try {
+    for await (const chunk of res.body) {
+      if (!awal) awal = Buffer.from(chunk.subarray(0, 2));
+      hash.update(chunk); didapat += chunk.length;
+      if (!out.write(chunk)) await new Promise((ok) => out.once('drain', ok));
+      if (total) UPD.proses.persen = Math.min(99, Math.floor((didapat / total) * 100));
+    }
+    await new Promise((ok, no) => out.end((e) => (e ? no(e) : ok())));
+  } catch (e) { out.destroy(); fs.rmSync(baru, { force: true }); throw new Error('Unduhan terputus: ' + e.message); }
+  // 2. cocokkan dengan file .sha256 dari rilis
+  UPD.proses.tahap = 'periksa';
+  const shaTeks = await (await fetch(r.sha.url, { headers: { 'User-Agent': 'CBT-Sekolah-updater' }, signal: AbortSignal.timeout(60_000) })).text();
+  const shaRilis = (/\b[a-f0-9]{64}\b/i.exec(shaTeks) || [])[0];
+  const shaFile = hash.digest('hex');
+  if (!shaRilis || shaRilis.toLowerCase() !== shaFile || !awal || awal.toString('latin1') !== 'MZ' || (total && didapat !== total)) {
+    fs.rmSync(baru, { force: true });
+    throw new Error('File unduhan rusak atau tidak cocok dengan rilis. Pembaruan dibatalkan, aplikasi lama tetap dipakai.');
+  }
+  // 3. backup data, lalu tukar exe (Windows mengizinkan exe yang sedang berjalan diganti namanya)
+  UPD.proses.tahap = 'pasang';
+  const cadangan = buatBackup('sebelum-update');
+  fs.rmSync(lama, { force: true });
+  fs.renameSync(exe, lama);
+  try { fs.renameSync(baru, exe); } catch (e) { fs.renameSync(lama, exe); throw new Error('Gagal mengganti file exe: ' + e.message); }
+  catat({}, `Aplikasi diperbarui ke v${r.versi} (backup: ${cadangan}). Server menyala ulang.`);
+  // 4. nyalakan exe baru di jendela baru, lalu tutup yang ini
+  UPD.proses = { ...UPD.proses, tahap: 'mulai-ulang', persen: 100 };
+  setTimeout(() => mulaiUlang(exe), 1500);
+}
+function mulaiUlang(exe) {
+  const arg = process.argv.slice(1).filter((a) => a !== exe && a !== process.execPath && a !== '--setelah-update' && a !== '--no-browser' && !/^\d{2,5}$/.test(a));
+  const perintah = `start "CBT Sekolah" "${exe}" ${PORT} --no-browser --setelah-update ${arg.map((a) => `"${a.replace(/"/g, '')}"`).join(' ')}`;
+  console.log('\n  Pembaruan terpasang. Menyalakan ulang server...');
+  server.close();
+  try { db.close(); } catch { /* abaikan */ }
+  require('node:child_process').spawn('cmd.exe', ['/d', '/s', '/c', `"${perintah}"`], { windowsVerbatimArguments: true, detached: true, stdio: 'ignore', windowsHide: true, cwd: BASE_DIR }).unref();
+  setTimeout(() => process.exit(0), 300);
+}
+// setelah menyala ulang: hapus exe lama, dan cek rilis di latar belakang
+setTimeout(() => {
+  try {
+    if (IS_SEA) fs.rmSync(process.execPath.replace(/\.exe$/i, '') + '.lama.exe', { force: true, maxRetries: 5, retryDelay: 1000 });
+    if (!UPD.proses) fs.rmSync(path.join(BASE_DIR, 'CBT-Sekolah.baru.exe'), { force: true });
+  } catch { /* dicoba lagi saat menyala berikutnya */ }
+  cekUpdate().catch(() => {});
+}, 5000).unref();
+setInterval(() => cekUpdate().catch(() => {}), 6 * 3600_000).unref();
+
 route('GET', /^\/api\/staf\/kelas$/, 'staf', async () =>
   all("SELECT kelas, COUNT(*) jumlah FROM siswa WHERE kelas <> '' GROUP BY kelas ORDER BY kelas"));
 
@@ -1274,7 +1399,13 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+let cobaPort = 0;
 server.on('error', (e) => {
+  // setelah pembaruan, server lama mungkin belum melepas port: coba lagi sebentar
+  if (e.code === 'EADDRINUSE' && process.argv.includes('--setelah-update') && cobaPort++ < 20) {
+    setTimeout(() => server.listen(PORT, '0.0.0.0'), 1000);
+    return;
+  }
   if (e.code === 'EADDRINUSE') {
     console.error(`\n  Port ${PORT} sudah dipakai program lain.`);
     console.error(`  Jalankan dengan port lain, contoh:  CBT-Sekolah.exe 8081\n`);
@@ -1300,6 +1431,7 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`  Data   : ${DATA_DIR}`);
   console.log(`  Backup : otomatis harian di ${BACKUP_DIR}`);
   console.log('  Jangan tutup jendela ini selama ujian berlangsung.');
+  if (process.argv.includes('--setelah-update')) console.log(`  Pembaruan ke v${VERSI} berhasil dipasang.`);
   console.log(garis);
   if (IS_SEA && !NO_BROWSER && process.platform === 'win32') exec(`start "" "http://localhost:${PORT}/admin"`);
 });

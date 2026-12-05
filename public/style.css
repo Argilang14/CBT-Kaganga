@@ -497,6 +497,20 @@ i.sel.k { background: #fff; border: 1.5px dashed #8d96a5; }
 .peta tfoot td.tinggi { color: var(--ok); }
 .peta tfoot th.nm { font-size: .78rem; color: var(--lead); padding-top: .3rem; }
 
+/* ---------- pembaruan aplikasi ---------- */
+.versi-baris { display: flex; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.versi-kotak { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r-panel); padding: .8rem 1.2rem; min-width: 180px; display: grid; }
+.versi-kotak span { color: var(--lead); font-size: .82rem; }
+.versi-kotak b { font-family: var(--font-form); font-size: 1.6rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.versi-kotak small { color: var(--lead); font-size: .78rem; }
+.versi-kotak.baru { border-color: var(--ok); background: var(--ok-soft); }
+.versi-kotak.baru b { color: var(--ok); }
+.upd-kartu { max-width: 720px; }
+.upd-catatan { white-space: pre-wrap; background: var(--paper); border-radius: 6px; padding: .75rem .9rem; margin: .5rem 0 1rem; font-size: .92rem; max-height: 22rem; overflow: auto; }
+.upd-bar { height: 12px; max-width: 420px; }
+.upd-bar i { background: var(--ink); }
+.upd-info { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+
 /* ---------- analisis soal ---------- */
 .bar { height: 8px; background: #eef1f5; border-radius: 99px; overflow: hidden; min-width: 80px; }
 .bar i { display: block; height: 100%; background: var(--ok); }

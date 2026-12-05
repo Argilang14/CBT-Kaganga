@@ -33,6 +33,7 @@ const IKON = {
   arsip: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9"/><path d="M10 13h4"/>',
   jam: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   kunci: '<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/>',
+  unduh: '<path d="M12 4v11"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M5 19h14"/>',
   keluar: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/>',
 };
 const ikon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${IKON[n]}</svg>`;
@@ -46,6 +47,7 @@ const MENU = [
   { key: 'sekolah', label: 'Identitas Sekolah', ikon: 'sekolah', roles: ['admin'] },
   { key: 'backup', label: 'Backup & Pulihkan', ikon: 'arsip', roles: ['admin'] },
   { key: 'aktivitas', label: 'Riwayat Aktivitas', ikon: 'jam', roles: ['admin'] },
+  { key: 'pembaruan', label: 'Pembaruan Aplikasi', ikon: 'unduh', roles: ['admin'] },
   { grup: 'Akun', roles: ['admin', 'guru', 'pengawas'] },
   { key: 'akun', label: 'Akun Saya', ikon: 'kunci', roles: ['admin', 'guru', 'pengawas'] },
 ];
@@ -70,7 +72,7 @@ function router() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   $$('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === parts[0]));
   const halaman = { '': beranda, ujian: parts[1] ? halUjianDetail : halUjian, siswa: halSiswa, pengguna: halPengguna,
-    sekolah: halSekolah, backup: halBackup, aktivitas: halAktivitas, akun: halAkun };
+    sekolah: halSekolah, backup: halBackup, aktivitas: halAktivitas, akun: halAkun, pembaruan: halPembaruan };
   const go = halaman[parts[0]] || beranda;
   go(parts).catch((e) => { view().innerHTML = `<div class="alert error">${esc(e.message)}</div>`; });
 }
@@ -113,6 +115,11 @@ async function beranda() {
     </div>
     <div class="card"><h2>Urutan kerja</h2><ol class="langkah">${langkah}</ol>
       ${isAdmin() ? `<p class="muted small" style="margin:.9rem 0 0">Data tersimpan di <span style="word-break:break-all">${esc(info.data_dir)}</span>. Backup otomatis dibuat setiap hari.</p>` : ''}</div>`;
+  if (isAdmin()) api('GET', '/api/admin/update').then((u) => {
+    if (!u.ada_baru || !$('.papan')) return;
+    $('.papan').insertAdjacentHTML('beforebegin', `<div class="alert info upd-info"><span>Versi baru <b>v${esc(u.rilis.versi)}</b> tersedia (terpasang v${esc(u.versi)}).</span>
+      <a class="btn sm primary" href="#/pembaruan">Lihat pembaruan</a></div>`);
+  }).catch(() => {});
 }
 
 // ====================================================== SISWA
@@ -346,6 +353,62 @@ async function halAktivitas() {
     <div class="table-wrap"><table><thead><tr><th style="width:160px">Waktu</th><th style="width:240px">Pengguna</th><th>Aktivitas</th></tr></thead>
       <tbody>${list.map((a) => `<tr><td class="small">${new Date(a.waktu).toLocaleString('id-ID')}</td><td>${esc(a.pengguna)}</td><td>${esc(a.aksi)}</td></tr>`).join('')
         || '<tr><td colspan="3" class="muted">Belum ada aktivitas.</td></tr>'}</tbody></table></div>`;
+}
+
+// ====================================================== PEMBARUAN APLIKASI
+const TAHAP_UPDATE = { unduh: 'Mengunduh', periksa: 'Memeriksa file', pasang: 'Membuat backup dan memasang', 'mulai-ulang': 'Menyalakan ulang server' };
+async function halPembaruan(parts, paksa = false) {
+  view().innerHTML = '<p class="muted">Memeriksa pembaruan…</p>';
+  const d = await api('GET', '/api/admin/update' + (paksa ? '?cek=1' : ''));
+  const r = d.rilis;
+  const tgl = (t) => (t ? new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+  view().innerHTML = `
+    <div class="page-head"><div><h1>Pembaruan Aplikasi</h1>
+      <p class="muted" style="margin:0">Versi baru diambil dari rilis di GitHub <a href="https://github.com/${esc(d.repo)}/releases" target="_blank" rel="noopener">${esc(d.repo)}</a>.</p></div>
+      <button class="btn" id="cekLagi">Periksa sekarang</button></div>
+    <div class="versi-baris">
+      <div class="versi-kotak"><span>Terpasang</span><b>v${esc(d.versi)}</b></div>
+      <div class="versi-kotak ${d.ada_baru ? 'baru' : ''}"><span>Terbaru di GitHub</span><b>${r ? 'v' + esc(r.versi) : '–'}</b>${r ? `<small>${tgl(r.tanggal)}</small>` : ''}</div>
+    </div>
+    ${d.galat ? `<div class="alert warn" style="margin-bottom:1rem">${esc(d.galat)}</div>` : ''}
+    <div id="updIsi">${d.ada_baru ? `<div class="card upd-kartu">
+        <h2>${esc(r.judul || 'v' + r.versi)}</h2>
+        ${r.catatan ? `<div class="upd-catatan">${esc(r.catatan)}</div>` : '<p class="muted">Tidak ada catatan rilis.</p>'}
+        ${!d.bisa_pasang ? '<div class="alert info">Server ini tidak berjalan dari CBT-Sekolah.exe, jadi pembaruan harus dipasang manual: unduh exe dari halaman rilis lalu ganti file lama.</div>'
+          : !r.exe || !r.sha ? '<div class="alert warn">Rilis ini belum berisi file CBT-Sekolah.exe dan .sha256, jadi belum bisa dipasang dari sini.</div>'
+          : d.siswa_ujian ? `<div class="alert warn">${d.siswa_ujian} siswa sedang mengerjakan ujian. Pasang pembaruan setelah ujian selesai.</div>`
+          : `<p class="muted small">Yang terjadi saat dipasang: exe baru diunduh (${ukuranFile(r.exe.ukuran)}) dan diperiksa keasliannya, data dibackup, lalu server menyala ulang sendiri dalam beberapa detik. Data siswa, soal, dan nilai tetap utuh.</p>
+             <button class="btn primary lg" id="pasang">Pasang v${esc(r.versi)}</button>`}
+        <p class="small" style="margin:.8rem 0 0"><a href="${esc(r.url)}" target="_blank" rel="noopener">Lihat rilis di GitHub</a></p>
+      </div>` : !d.galat && r ? '<div class="kosong"><p>Aplikasi sudah versi terbaru.</p></div>' : ''}</div>`;
+  $('#cekLagi').onclick = () => halPembaruan(parts, true).catch((e) => toast(e.message, 'error'));
+  if ($('#pasang')) $('#pasang').onclick = async () => {
+    if (!(await konfirmasi(`Pasang v${r.versi}?`, 'Server akan menyala ulang dan halaman ini tersambung kembali sendiri. Siswa tidak bisa membuka ujian selama sekitar setengah menit. Backup data dibuat lebih dulu.', { ok: 'Pasang sekarang' }))) return;
+    try { await api('POST', '/api/admin/update/pasang'); pantauUpdate(d.versi); } catch (e) { toast(e.message, 'error'); }
+  };
+  if (d.proses && !d.proses.galat) pantauUpdate(d.versi);
+}
+function pantauUpdate(versiLama) {
+  const tulis = (html) => { if ($('#updIsi')) $('#updIsi').innerHTML = `<div class="card upd-kartu">${html}</div>`; };
+  let mati = 0;
+  const putar = async () => {
+    if (!$('#updIsi')) return;
+    try {
+      const info = await api('GET', '/api/staf/info');
+      if (info.versi !== versiLama) { toast(`Aplikasi sudah diperbarui ke v${info.versi}`); setTimeout(() => location.reload(), 800); return; }
+      const d = await api('GET', '/api/admin/update');
+      const p = d.proses;
+      if (p && p.galat) { tulis(`<h2>Pembaruan gagal</h2><div class="alert error">${esc(p.galat)}</div><p class="muted small" style="margin:.8rem 0 0">Aplikasi lama tetap berjalan seperti biasa.</p>`); return; }
+      if (p) tulis(`<h2>Memasang v${esc(p.versi)}</h2><p>${TAHAP_UPDATE[p.tahap] || p.tahap}…</p>
+        <div class="bar upd-bar"><i style="width:${p.persen}%"></i></div><p class="muted small" style="margin:.5rem 0 0">${p.persen}%. Jangan tutup jendela server.</p>`);
+    } catch {
+      mati++;
+      tulis(`<h2>Menyalakan ulang server…</h2><p class="muted">Menunggu server tersambung kembali${'.'.repeat(1 + (mati % 3))}</p>`);
+      if (mati > 90) { tulis('<h2>Server belum tersambung</h2><div class="alert warn">Periksa jendela server di PC server. Jika tertutup, jalankan CBT-Sekolah.exe lagi.</div>'); return; }
+    }
+    setTimeout(putar, 1500);
+  };
+  putar();
 }
 
 // ====================================================== AKUN SAYA

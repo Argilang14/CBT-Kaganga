@@ -1,4 +1,4 @@
-# CBT Sekolah v2.5 — Panduan Pemakaian
+# CBT Sekolah v2.6 — Panduan Pemakaian
 
 Aplikasi ujian online (Computer Based Test) yang servernya berjalan di **satu PC server di sekolah**.
 Siswa mengerjakan lewat browser (Chrome/Edge/HP Android) yang tersambung ke **WiFi/LAN sekolah yang sama**.
@@ -165,6 +165,20 @@ menghapus data, mengubah akun, backup/pulihkan.
 
 ---
 
+## 8a. Pembaruan Aplikasi (Admin)
+
+Menu **Pembaruan Aplikasi** memeriksa versi terbaru di GitHub (`Argilang14/CBT-Kaganga`, bagian *Releases*).
+PC server butuh internet hanya saat memeriksa dan mengunduh; ujian tetap berjalan tanpa internet.
+
+- Server memeriksa sendiri saat dinyalakan dan tiap 6 jam. Jika ada versi baru, Beranda admin menampilkan pemberitahuan.
+- Tekan **Pasang vX.Y.Z**. Urutannya: exe baru diunduh, dicocokkan dengan kode SHA-256 dari rilis, data dibackup
+  (`sebelum-update_….db` di menu Backup), exe lama diganti, lalu server menyala ulang sendiri di jendela baru. Halaman panel tersambung kembali otomatis.
+- Pembaruan **ditolak selama ada siswa yang sedang mengerjakan ujian**. Pasang di luar jam ujian.
+- Jika unduhan rusak atau internet putus, pembaruan dibatalkan dan aplikasi lama tetap dipakai.
+- Pembaruan manual tetap bisa: unduh `CBT-Sekolah.exe` dari halaman Releases, tutup server, ganti file exe lama (folder `data` tetap).
+
+---
+
 ## 9. Masalah umum
 
 | Masalah | Solusi |
@@ -188,3 +202,14 @@ menghapus data, mengubah akun, backup/pulihkan.
 - `server.js` — Node.js tanpa dependensi (http + SQLite bawaan `node:sqlite`). `public/` — halaman web (HTML/CSS/JS biasa).
 - Jalankan tanpa build: `node server.js [port]` (Node.js ≥ 22.5). Data di `./data`.
 - Buat exe: `npm install` lalu `npm run build` → `dist/CBT-Sekolah.exe` (Node Single Executable Application).
+
+### Menerbitkan versi baru (agar sekolah bisa memperbarui dari panel)
+
+1. Ubah `const VERSI` di `server.js` (dan `version` di `package.json`), misalnya `2.7.0`. Commit dan push.
+2. Buat tag dengan nomor yang sama lalu push:  `git tag v2.7.0`  →  `git push origin v2.7.0`
+3. GitHub Actions (`.github/workflows/rilis.yml`) membuat exe di Windows, menghitung SHA-256, dan menerbitkan rilis
+   berisi `CBT-Sekolah.exe`, `CBT-Sekolah.exe.sha256`, dan `PANDUAN.md`. Jika tag tidak sama dengan `VERSI`, rilis dibatalkan.
+4. Dalam 6 jam (atau saat admin menekan **Periksa sekarang**), server sekolah melihat versi baru.
+
+Catatan keamanan: siapa pun yang bisa push tag ke repo ini bisa mengirim pembaruan ke semua sekolah. Jaga akun GitHub
+dengan verifikasi dua langkah, dan jangan beri akses tulis ke orang lain tanpa perlu.
