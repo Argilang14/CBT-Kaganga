@@ -13,7 +13,7 @@ tanpa jendela hitam yang bisa tertutup tidak sengaja, dan dinyalakan lagi otomat
 
 ### Cara A — Installer (disarankan)
 
-1. Unduh `CBT-Sekolah-Setup.exe` dari halaman Releases, lalu klik dua kali.
+1. Unduh `CBT-Sekolah-Setup.zip` dari halaman Releases, ekstrak (klik kanan → **Extract All**), lalu klik dua kali `CBT-Sekolah-Setup.exe`.
    - **"Windows protected your PC"** (SmartScreen) → **More info → Run anyway**. Muncul karena aplikasi belum ditandatangani digital.
    - Jendela izin admin (UAC) → **Yes**. Installer perlu hak admin untuk memasang layanan dan membuka firewall.
 2. Ikuti langkahnya:
@@ -337,7 +337,7 @@ PC server butuh internet hanya saat memeriksa dan mengunduh; ujian tetap berjala
 - `server.js` — Node.js tanpa dependensi (http + SQLite bawaan `node:sqlite`). `public/` — halaman web (HTML/CSS/JS biasa).
 - Jalankan tanpa build: `node server.js [port]` (Node.js ≥ 22.5). Data di `./data`.
 - Buat exe: `npm install` lalu `npm run build` → `dist/CBT-Sekolah.exe` (Node Single Executable Application).
-- Buat installer (perlu [Inno Setup 6](https://jrsoftware.org/isinfo.php)): `ISCC.exe /DVersi=2.7.0 installer\cbt-sekolah.iss` → `dist/CBT-Sekolah-Setup.exe`.
+- Buat installer (perlu [Inno Setup 6](https://jrsoftware.org/isinfo.php)): `ISCC.exe /DVersi=2.6.3 installer\cbt-sekolah.iss` → `dist/CBT-Sekolah-Setup.exe`.
   Opsi baris perintah installer: `/PORT=8099`, `/PORTABLE="D:\CBT"`, dan opsi Inno biasa seperti `/VERYSILENT`.
 - Opsi exe: `[port]`, `--no-browser`, `--data <folder>` (lokasi data), `--layanan` (tanpa jendela, catatan ke `server.log`).
 
@@ -346,7 +346,9 @@ PC server butuh internet hanya saat memeriksa dan mengunduh; ujian tetap berjala
 1. Ubah `const VERSI` di `server.js` (dan `version` di `package.json`), misalnya `2.7.0`. Commit dan push.
 2. Buat tag dengan nomor yang sama lalu push:  `git tag v2.7.0`  →  `git push origin v2.7.0`
 3. GitHub Actions (`.github/workflows/rilis.yml`) membuat exe di Windows, menghitung SHA-256, dan menerbitkan rilis
-   berisi `CBT-Sekolah.exe`, `CBT-Sekolah.exe.sha256`, `PANDUAN.md`, serta installer `CBT-Sekolah-Setup.exe` dan `.sha256`-nya.
+   berisi `CBT-Sekolah.exe`, `CBT-Sekolah.exe.sha256`, `PANDUAN.md`, dan `CBT-Sekolah-Setup.zip` (installer + kode SHA-256-nya).
+   Installer sengaja dibungkus zip: server v2.6.0–2.6.2 memakai file `.exe` dan `.sha256` pertama di rilis untuk pembaruan otomatis,
+   jadi rilis hanya boleh berisi satu file `.exe` dan satu file `.sha256`.
    Jika tag tidak sama dengan `VERSI`, rilis dibatalkan.
 4. Dalam 6 jam (atau saat admin menekan **Periksa sekarang**), server sekolah melihat versi baru.
 

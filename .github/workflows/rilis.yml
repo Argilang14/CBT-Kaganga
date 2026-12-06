@@ -45,8 +45,11 @@ jobs:
         run: |
           $h = (Get-FileHash dist/CBT-Sekolah.exe -Algorithm SHA256).Hash.ToLower()
           "$h  CBT-Sekolah.exe" | Out-File -Encoding ascii -NoNewline dist/CBT-Sekolah.exe.sha256
+          # Installer dikirim di dalam zip, tanpa file .exe/.sha256 sendiri: server lama (2.6.0-2.6.2) memilih file
+          # .exe dan .sha256 PERTAMA di rilis untuk pembaruan otomatis, dan GitHub mengurutkan file menurut nama.
           $hs = (Get-FileHash dist/CBT-Sekolah-Setup.exe -Algorithm SHA256).Hash.ToLower()
-          "$hs  CBT-Sekolah-Setup.exe" | Out-File -Encoding ascii -NoNewline dist/CBT-Sekolah-Setup.exe.sha256
+          "$hs  CBT-Sekolah-Setup.exe" | Out-File -Encoding ascii -NoNewline dist/SHA256-installer.txt
+          Compress-Archive -Path dist/CBT-Sekolah-Setup.exe, dist/SHA256-installer.txt -DestinationPath dist/CBT-Sekolah-Setup.zip -Force
           Copy-Item PANDUAN.md dist/PANDUAN.md
           Get-Content dist/CBT-Sekolah.exe.sha256
 
@@ -55,7 +58,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create '${{ github.ref_name }}' dist/CBT-Sekolah.exe dist/CBT-Sekolah.exe.sha256 dist/PANDUAN.md `
+          gh release create '${{ github.ref_name }}' dist/CBT-Sekolah.exe dist/CBT-Sekolah.exe.sha256 dist/PANDUAN.md dist/CBT-Sekolah-Setup.zip `
             --title 'CBT Sekolah ${{ github.ref_name }}' --generate-notes
-          # installer diunggah sesudahnya: server versi lama (2.6.x) memilih file .exe pertama di rilis untuk pembaruan otomatis
-          gh release upload '${{ github.ref_name }}' dist/CBT-Sekolah-Setup.exe dist/CBT-Sekolah-Setup.exe.sha256
+          # jaga-jaga: rilis hanya boleh berisi satu file .exe dan satu file .sha256
+          $nama = gh release view '${{ github.ref_name }}' --json assets --jq '.assets[].name'
+          if (@($nama | Where-Object { $_ -match '\.(exe|sha256)$' }).Count -ne 2) { Write-Error "Isi rilis tidak aman untuk pembaruan otomatis: $nama"; exit 1 }

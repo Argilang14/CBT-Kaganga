@@ -32,7 +32,7 @@ Aplikasi ujian berbasis komputer (CBT) yang berjalan di **satu PC server di seko
 
 ## Memasang di sekolah
 
-1. Unduh `CBT-Sekolah-Setup.exe` dari [Releases](https://github.com/Argilang14/CBT-Kaganga/releases/latest) lalu jalankan.
+1. Unduh `CBT-Sekolah-Setup.zip` dari [Releases](https://github.com/Argilang14/CBT-Kaganga/releases/latest), ekstrak, lalu jalankan `CBT-Sekolah-Setup.exe`.
    Jika muncul SmartScreen, pilih **More info → Run anyway**, lalu **Yes** pada izin admin.
 2. Pilih port (biarkan `8080` bila tidak ada aplikasi lain di port itu). Bila sebelumnya memakai versi tanpa installer, installer bisa menyalin datanya.
 3. Selesai. Server berjalan di latar belakang dan menyala sendiri setiap kali PC hidup, sebelum ada yang login.
@@ -72,7 +72,7 @@ node build.js            # buat dist/CBT-Sekolah.exe
 
 1. Ubah `const VERSI` di `server.js` dan `version` di `package.json`, misalnya `2.7.0`. Commit dan push.
 2. Buat tag yang sama: `git tag v2.7.0` lalu `git push origin v2.7.0`.
-3. GitHub Actions membangun exe dan installer, lalu menerbitkan rilis berisi `CBT-Sekolah.exe`, `CBT-Sekolah.exe.sha256`, `PANDUAN.md`, dan `CBT-Sekolah-Setup.exe` (dengan `.sha256`-nya). Rilis dibatalkan jika tag tidak sama dengan `VERSI`.
+3. GitHub Actions membangun exe dan installer, lalu menerbitkan rilis berisi `CBT-Sekolah.exe`, `CBT-Sekolah.exe.sha256`, `PANDUAN.md`, dan `CBT-Sekolah-Setup.zip` (installer dibungkus zip supaya server versi lama tidak salah mengambilnya saat pembaruan otomatis). Rilis dibatalkan jika tag tidak sama dengan `VERSI`.
 4. Server sekolah melihat versi baru saat dinyalakan, tiap 6 jam, atau saat admin menekan **Periksa sekarang**.
 
 Siapa pun yang bisa push tag ke repo ini bisa mengirim pembaruan ke semua sekolah. Lindungi akun GitHub dengan verifikasi dua langkah.

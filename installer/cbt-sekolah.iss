@@ -1,6 +1,6 @@
 ; Installer CBT Sekolah (Inno Setup 6).
 ; Buat dulu dist\CBT-Sekolah.exe dengan "node build.js", lalu:
-;   ISCC.exe /DVersi=2.7.0 installer\cbt-sekolah.iss
+;   ISCC.exe /DVersi=2.6.3 installer\cbt-sekolah.iss
 ; Hasil: dist\CBT-Sekolah-Setup.exe
 ;
 ; Yang dilakukan installer:
