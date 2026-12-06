@@ -10,7 +10,7 @@
 <body>
 <div class="app">
   <nav class="side">
-    <div class="brand" id="brand"><div class="logo" style="width:34px;height:34px;font-size:.8rem">CBT</div><strong>CBT Sekolah</strong></div>
+    <button type="button" class="brand" id="brand" aria-controls="menu"><div class="logo" style="width:34px;height:34px;font-size:.8rem">CBT</div><strong>CBT Sekolah</strong></button>
     <div id="menu"></div>
     <div class="foot" id="who"></div>
   </nav>
@@ -39,33 +39,92 @@ const IKON = {
   unduh: '<path d="M12 4v11"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M5 19h14"/>',
   lainnya: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   keluar: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/>',
+  tambah: '<path d="M12 5v14M5 12h14"/>',
+  mata: '<path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  atur: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  daftar: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.1"/><circle cx="4.5" cy="12" r="1.1"/><circle cx="4.5" cy="18" r="1.1"/>',
+  koreksi: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.3 1.3L7.3 4.8M3.5 12l1.3 1.3 2.5-2.5M3.5 18l1.3 1.3 2.5-2.5"/>',
+  grafik: '<path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/>',
+  cetak: '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="7.5" rx="1.5"/><path d="M7 13.5h10v7H7z"/>',
+  waktu: '<circle cx="11" cy="13" r="7.5"/><path d="M11 9.5V13l2.3 1.6"/><path d="M19.5 2.5v4M17.5 4.5h4"/>',
+  henti: '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>',
+  ulang: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4.5H9"/>',
+  bukaKunci: '<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 6.7-1.4"/>',
+  ubah: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  hapus: '<path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 13h9l1-13"/>',
+  salin: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V5.5A1.5 1.5 0 0 0 14 4H5.5A1.5 1.5 0 0 0 4 5.5V14a1.5 1.5 0 0 0 1.5 1.5h3"/>',
+  unggah: '<path d="M12 15V4"/><path d="M7.5 8.5 12 4l4.5 4.5"/><path d="M5 19h14"/>',
+  kartu: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.2c.5-1.7 1.7-2.6 3.2-2.6s2.7.9 3.2 2.6"/><path d="M14.5 10h4M14.5 13.5h3"/>',
+  tambahSiswa: '<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.6 3.3-5.5 6.5-5.5 1.4 0 2.6.3 3.6 1"/><path d="M18 14v6M15 17h6"/>',
+  jalan: '<circle cx="12" cy="12" r="8.5"/><path d="M10.2 8.8v6.4l5-3.2z"/>',
+  tulis: '<path d="M14.5 5.5l4 4L9 19H5v-4z"/><path d="M12.5 7.5l4 4"/><path d="M4 21h16"/>',
+  selesai: '<circle cx="12" cy="12" r="8.5"/><path d="M8.2 12.3l2.6 2.6 5-5.2"/>',
+  kelas: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M7 8h6M7 11.5h4"/><path d="M8.5 20l1.5-4M15.5 20l-1.5-4"/>',
+  pindah: '<path d="M4 8h13"/><path d="M13.5 4.5 17 8l-3.5 3.5"/><path d="M20 16H7"/><path d="M10.5 12.5 7 16l3.5 3.5"/>',
+  naikTurun: '<path d="M8 9.5 12 5.5l4 4M8 14.5l4 4 4-4"/>',
+  tunggu: '<path d="M7 3.5h10M7 20.5h10"/><path d="M8 3.5c0 4.5 8 4.5 8 8.5s-8 4-8 8.5M16 3.5c0 1-.4 1.9-1 2.7M8 20.5c0-1 .4-1.9 1-2.7"/>',
 };
-const ikon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${IKON[n]}</svg>`;
+const ikon = (n) => `<svg class="ik" viewBox="0 0 24 24" aria-hidden="true">${IKON[n] || ''}</svg>`;
+// Aksi dari Beranda yang dijalankan setelah halaman tujuan selesai dibuka (mis. langsung membuka form "Buat ujian").
+let aksiNanti = null;
+function jalankanAksiNanti() { const a = aksiNanti; aksiNanti = null; if (a && $(a)) $(a).click(); }
 const MENU = [
   { key: '', label: 'Beranda', ikon: 'rumah', roles: ['admin', 'guru', 'pengawas'], bawah: 'Beranda' },
   { key: 'ujian', label: 'Ujian & Soal', ikon: 'lembar', roles: ['admin', 'guru'], bawah: 'Ujian' },
   { key: 'ujian', label: 'Ujian & Pengawasan', ikon: 'lembar', roles: ['pengawas'], bawah: 'Ujian' },
   { grup: 'Data sekolah', roles: ['admin'] },
   { key: 'siswa', label: 'Data Siswa', ikon: 'siswa', roles: ['admin'], bawah: 'Siswa' },
+  { key: 'kelas', label: 'Data Kelas', ikon: 'kelas', roles: ['admin'] },
   { key: 'pengguna', label: 'Pengguna', ikon: 'orang', roles: ['admin'] },
   { key: 'sekolah', label: 'Identitas Sekolah', ikon: 'sekolah', roles: ['admin'] },
   { key: 'backup', label: 'Backup & Pulihkan', ikon: 'arsip', roles: ['admin'] },
   { key: 'aktivitas', label: 'Riwayat Aktivitas', ikon: 'jam', roles: ['admin'] },
   { key: 'pembaruan', label: 'Pembaruan Aplikasi', ikon: 'unduh', roles: ['admin'] },
-  { grup: 'Akun', roles: ['admin', 'guru', 'pengawas'] },
-  { key: 'akun', label: 'Akun Saya', ikon: 'kunci', roles: ['admin', 'guru', 'pengawas'] },
+  { key: 'akun', label: 'Akun Saya', ikon: 'kunci', roles: ['admin', 'guru', 'pengawas'], diAkun: true },
 ];
+
+function aturMenuSamping() {
+  let pilihan = null;
+  try { pilihan = localStorage.getItem('cbt-menu'); } catch { /* mode privat */ }
+  const ciut = innerWidth > 640 && (pilihan ? pilihan === 'ciut' : innerWidth <= 1024);
+  $('.app').classList.toggle('ciut', ciut);
+  const b = $('#brand'), ket = ciut ? 'Lebarkan menu samping' : 'Ciutkan menu samping';
+  b.setAttribute('aria-expanded', String(!ciut)); b.setAttribute('aria-label', ket); b.title = innerWidth > 640 ? ket : '';
+}
 
 async function init() {
   const me = await api('GET', '/api/me');
   if (me.role !== 'staf') { location.href = '/'; return; }
   ME = me.user;
   ID = await ambilIdentitas();
-  $('#brand').innerHTML = `${ID.logo_url ? `<img class="logo" src="${esc(ID.logo_url)}" style="width:34px;height:34px;border-radius:8px">` : '<div class="logo" style="width:34px;height:34px;font-size:.8rem">CBT</div>'}
-    <div style="line-height:1.2"><strong style="font-size:.9rem">${esc(ID.nama_sekolah)}</strong><div class="versi">CBT v${esc(ID.versi || '')}</div></div>`;
-  $('#menu').innerHTML = MENU.filter((m) => m.roles.includes(ME.role)).map((m) => m.grup ? `<div class="menu-grup">${m.grup}</div>`
-    : `<a href="#/${m.key}" data-nav="${m.key}">${ikon(m.ikon)}<span>${m.label}</span></a>`).join('') + `<a href="#" id="logout">${ikon('keluar')}<span>Keluar</span></a>`;
-  $('#who').innerHTML = `${esc(ME.nama)}<br><span>${esc(ME.role_nama)}</span>`;
+  $('#brand').innerHTML = `${ID.logo_url ? `<img class="logo" src="${esc(ID.logo_url)}" alt="" style="width:34px;height:34px;border-radius:8px">` : '<div class="logo" style="width:34px;height:34px;font-size:.8rem">CBT</div>'}
+    <div class="brand-teks" style="line-height:1.2"><strong style="font-size:.9rem">${esc(ID.nama_sekolah)}</strong><div class="versi">CBT v${esc(ID.versi || '')}</div></div>`;
+  $('#menu').innerHTML = MENU.filter((m) => m.roles.includes(ME.role) && !m.diAkun).map((m) => m.grup ? `<div class="menu-grup">${m.grup}</div>`
+    : `<a href="#/${m.key}" data-nav="${m.key}">${ikon(m.ikon)}<span>${m.label}</span></a>`).join('');
+  const inisial = ME.nama.split(/[\s,.]+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || '?';
+  $('#who').innerHTML = `<div class="akun-menu hidden" id="akunMenu" role="menu" aria-label="Menu akun">
+      <div class="akun-menu-kepala"><b>${esc(ME.nama)}</b><span>${esc(ME.role_nama)}${ME.username ? `, ${esc(ME.username)}` : ''}</span></div>
+      <a href="#/akun" role="menuitem" data-nav-akun>${ikon('kunci')}<span>Akun saya dan password</span></a>
+      <a href="#" id="logout" role="menuitem">${ikon('keluar')}<span>Keluar</span></a></div>
+    <button type="button" class="akun-tombol" id="akunTombol" aria-haspopup="menu" aria-expanded="false" aria-controls="akunMenu">
+      <span class="avatar" aria-hidden="true">${esc(inisial)}</span><span class="akun-teks"><b>${esc(ME.nama)}</b><span>${esc(ME.role_nama)}</span></span>${ikon('naikTurun')}</button>`;
+  const tutupAkun = (fokus) => { $('#akunMenu').classList.add('hidden'); $('#akunTombol').setAttribute('aria-expanded', 'false'); if (fokus) $('#akunTombol').focus(); };
+  $('#akunTombol').onclick = (e) => {
+    e.stopPropagation();
+    const buka = $('#akunMenu').classList.contains('hidden');
+    if (!buka) return tutupAkun();
+    $('#akunMenu').classList.remove('hidden'); $('#akunTombol').setAttribute('aria-expanded', 'true'); $('#akunMenu a').focus();
+  };
+  document.addEventListener('click', (e) => { if (!e.target.closest('#who')) tutupAkun(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#akunMenu').classList.contains('hidden')) tutupAkun(true); });
+  $$('#akunMenu a').forEach((a) => a.addEventListener('click', () => tutupAkun()));
+  // Menu samping bisa diciutkan/dilebarkan dengan mengeklik logo sekolah. Pilihan disimpan di browser ini.
+  $('#brand').onclick = () => {
+    if (innerWidth <= 640) return;
+    try { localStorage.setItem('cbt-menu', $('.app').classList.contains('ciut') ? 'lebar' : 'ciut'); } catch { /* mode privat */ }
+    aturMenuSamping();
+  };
+  addEventListener('resize', aturMenuSamping); aturMenuSamping();
   // Di HP: navigasi bawah berisi menu utama + "Lainnya" (lembar berisi sisa menu).
   const menuSaya = MENU.filter((m) => !m.grup && m.roles.includes(ME.role));
   const utama = menuSaya.filter((m) => m.bawah), sisa = menuSaya.filter((m) => !m.bawah);
@@ -91,6 +150,25 @@ async function init() {
   $('#logout').onclick = keluar; $('.keluar-lain').onclick = keluar;
   window.addEventListener('hashchange', router);
   router();
+  setInterval(() => perbaruiTandaMenu(true), 30000);
+}
+
+// Penanda di menu Ujian: titik hijau bila ada ujian berlangsung, angka = jawaban essay yang menunggu koreksi.
+let tandaTerakhir = 0;
+async function perbaruiTandaMenu(paksa) {
+  if (!paksa && Date.now() - tandaTerakhir < 15000) return;
+  tandaTerakhir = Date.now();
+  let a;
+  try { a = await api('GET', '/api/staf/agenda'); } catch { return; }
+  const jalan = a.hari_ini.filter((u) => u.terbuka).length, koreksi = a.koreksi.reduce((n, k) => n + k.jumlah, 0);
+  const ket = [jalan && `${jalan} ujian berlangsung`, koreksi && `${koreksi} essay perlu dikoreksi`].filter(Boolean).join(', ');
+  $$('[data-nav="ujian"]').forEach((el) => {
+    let t = $('.tanda', el);
+    if (!t) { t = document.createElement('span'); t.className = 'tanda'; el.appendChild(t); }
+    t.innerHTML = (koreksi ? `<b class="jml">${koreksi > 99 ? '99+' : koreksi}</b>` : '') + (jalan ? '<i class="titik-jalan"></i>' : '')
+      + (ket ? `<span class="sr-only">, ${ket}</span>` : '');
+    el.title = ket;
+  });
 }
 
 function router() {
@@ -98,10 +176,12 @@ function router() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   $$('[data-nav]').forEach((a) => { a.classList.toggle('on', a.dataset.nav === parts[0]); if (a.dataset.nav === parts[0]) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   const bl = $('#bukaLainnya'); if (bl) bl.classList.toggle('on', bl.dataset.lainnya.split(' ').includes(parts[0]));
-  const halaman = { '': beranda, ujian: parts[1] ? halUjianDetail : halUjian, siswa: halSiswa, pengguna: halPengguna,
+  const at = $('#akunTombol'); if (at) at.classList.toggle('on', parts[0] === 'akun');
+  const halaman = { '': beranda, ujian: parts[1] ? halUjianDetail : halUjian, siswa: halSiswa, kelas: halKelas, pengguna: halPengguna,
     sekolah: halSekolah, backup: halBackup, aktivitas: halAktivitas, akun: halAkun, pembaruan: halPembaruan };
   const go = halaman[parts[0]] || beranda;
-  go(parts).catch((e) => { view().innerHTML = `<div class="alert error">${esc(e.message)}</div>`; });
+  go(parts).then(jalankanAksiNanti).catch((e) => { aksiNanti = null; view().innerHTML = `<div class="alert error">${esc(e.message)}</div>`; });
+  perbaruiTandaMenu();
 }
 
 // ====================================================== BERANDA
@@ -118,11 +198,27 @@ async function beranda() {
       <li>Setelah selesai: unduh nilai dan lihat analisis butir soal.</li>`,
     pengawas: `<li>Buka <a href="#/ujian">Ujian &amp; Pengawasan</a>, pilih ujian, lalu centang <b>Dibuka</b>.</li>
       <li>Bacakan alamat server dan token kepada siswa.</li>
-      <li>Pantau siswa; gunakan <b>+ Waktu</b> atau <b>Hentikan</b> bila perlu. Cetak daftar hadir & berita acara.</li>`,
+      <li>Pantau siswa; gunakan <b>Waktu</b> (tambah waktu) atau <b>Hentikan</b> bila perlu. Cetak daftar hadir & berita acara.</li>`,
+  }[ME.role];
+  const kpi = [
+    ['siswa', j.siswa, 'siswa terdaftar', 'biru', isAdmin() ? '#/siswa' : ''],
+    ['lembar', j.ujian, ME.role === 'guru' ? 'ujian buatan Anda' : 'ujian dibuat', 'netral', '#/ujian'],
+    ['jalan', j.ujian_aktif, 'ujian sedang dibuka', j.ujian_aktif ? 'hijau' : 'netral', '#/ujian'],
+    ['tulis', j.sedang, 'siswa sedang mengerjakan', j.sedang ? 'kuning' : 'netral', ''],
+  ];
+  const aksi = {
+    admin: [['tambah', 'Buat ujian', '#/ujian', '#tambah'], ['tambahSiswa', 'Tambah siswa', '#/siswa', '#tambah'],
+      ['kartu', 'Cetak kartu login', '#/siswa', '#kartu'], ['arsip', 'Backup data', '#/backup', null]],
+    guru: [['tambah', 'Buat ujian', '#/ujian', '#tambah'], ['lembar', 'Daftar ujian saya', '#/ujian', null], ['kunci', 'Ganti password', '#/akun', null]],
+    pengawas: [['lembar', 'Buka daftar ujian', '#/ujian', null], ['kunci', 'Ganti password', '#/akun', null]],
   }[ME.role];
   view().innerHTML = `
     <div class="page-head"><div><h1>Selamat datang, ${esc(ME.nama.split(/[ ,]/)[0])}</h1>
       <div class="meta"><span>${esc(ID.nama_sekolah)}</span>${ID.tahun_ajaran ? `<span>Tahun ajaran <b>${esc(ID.tahun_ajaran)}</b></span>` : ''}${ID.semester ? `<span>Semester <b>${esc(ID.semester)}</b></span>` : ''}</div></div></div>
+    <div class="kpi">${kpi.map(([ik, v, l, w, href]) => `<${href ? `a href="${href}"` : 'div'} class="kpi-kartu">
+      <span class="kpi-ikon ${w}">${ikon(ik)}</span><span><b>${v}</b><span>${l}</span></span></${href ? 'a' : 'div'}>`).join('')}</div>
+    <nav class="aksi-cepat" aria-label="Aksi cepat">${aksi.map(([ik, l, href, klik], i) =>
+      `<a href="${href}" ${klik ? `data-aksi="${klik}"` : ''} class="${i === 0 && ME.role !== 'pengawas' ? 'utama' : ''}">${ikon(ik)}<span>${l}</span></a>`).join('')}</nav>
     <section class="agenda" id="agenda" aria-labelledby="agendaJudul"><h2 id="agendaJudul">Ujian hari ini</h2><p class="muted small">Memuat…</p></section>
     <div class="papan">
       <h2>Tulis alamat ini di papan tulis</h2>
@@ -135,14 +231,9 @@ async function beranda() {
       ${info.alamat.some((a) => a.virtual) ? `<details class="small muted"><summary>Alamat lain (jaringan virtual/VPN, biasanya tidak dipakai)</summary>
         ${info.alamat.filter((a) => a.virtual).map((a) => `<div>${esc(a.url)}, ${esc(a.nama)}</div>`).join('')}</details>` : ''}
     </div>
-    <div class="ringkas">
-      <div><b>${j.siswa}</b><span>siswa terdaftar</span></div>
-      <div><b>${j.ujian}</b><span>${ME.role === 'guru' ? 'ujian buatan Anda' : 'ujian dibuat'}</span></div>
-      <div class="${j.ujian_aktif ? 'aktif' : ''}"><b>${j.ujian_aktif}</b><span>ujian sedang dibuka</span></div>
-      <div class="${j.sedang ? 'aktif' : ''}"><b>${j.sedang}</b><span>siswa sedang mengerjakan</span></div>
-    </div>
     <div class="card"><h2>Urutan kerja</h2><ol class="langkah">${langkah}</ol>
       ${isAdmin() ? `<p class="muted small" style="margin:.9rem 0 0">Data tersimpan di <span style="word-break:break-all">${esc(info.data_dir)}</span>. Backup otomatis dibuat setiap hari.</p>` : ''}</div>`;
+  $$('[data-aksi]').forEach((a) => a.addEventListener('click', () => { aksiNanti = a.dataset.aksi; }));
   muatAgenda();
   if (isAdmin()) api('GET', '/api/admin/update').then((u) => {
     if (!u.ada_baru || !$('.papan')) return;
@@ -168,7 +259,7 @@ async function muatAgenda() {
       <div class="agenda-info"><div class="judul">${esc(u.judul)} ${status(u)}</div>
         <div class="sub">${esc(u.mapel) || 'Ujian'}, kelas ${esc(u.kelas) || 'semua'}. Token <b class="mono">${esc(u.token)}</b></div>
         ${u.jml_sedang || u.jml_selesai ? `<div class="sub"><b>${u.jml_sedang}</b> mengerjakan, <b>${u.jml_selesai}</b> selesai</div>` : ''}</div>
-      <a class="btn sm ${u.terbuka ? 'primary' : ''}" href="#/ujian/${u.id}/pantau">Pantau</a></div>`;
+      <a class="btn sm ${u.terbuka ? 'primary' : ''}" href="#/ujian/${u.id}/pantau">${ikon('mata')}Pantau</a></div>`;
   el.innerHTML = `<div class="agenda-kepala"><h2 id="agendaJudul">Ujian hari ini</h2><span class="muted small">${tglHariIni}</span></div>
     ${a.hari_ini.length ? a.hari_ini.map(baris).join('')
       : `<p class="agenda-kosong">Tidak ada ujian yang berjalan atau terjadwal hari ini.${ME.role !== 'pengawas' ? ' Atur jadwal lewat tombol <b>Atur</b> di <a href="#/ujian">daftar ujian</a>.' : ''}</p>`}
@@ -179,16 +270,18 @@ async function muatAgenda() {
 }
 
 // ====================================================== SISWA
+let KELAS = [], filterKelasNanti = '';
 async function halSiswa() {
-  const list = await api('GET', '/api/admin/siswa');
-  const kelasSet = [...new Set(list.map((s) => s.kelas).filter(Boolean))].sort();
+  const [list, kelasData] = await Promise.all([api('GET', '/api/admin/siswa'), api('GET', '/api/staf/kelas')]);
+  KELAS = kelasData;
+  const kelasSet = [...new Set([...KELAS.map((k) => k.nama), ...list.map((s) => s.kelas).filter(Boolean)])];
   view().innerHTML = `
     <div class="page-head">
       <div><h1>Data Siswa</h1><p class="muted" style="margin:0">${list.length} siswa di ${kelasSet.length} kelas</p></div>
       <div class="row">
-        <button class="btn" id="kartu">Cetak kartu login</button>
-        <button class="btn" id="impor">Impor CSV/Excel</button>
-        <button class="btn primary" id="tambah">+ Tambah siswa</button>
+        <button class="btn" id="kartu">${ikon('kartu')}Cetak kartu login</button>
+        <button class="btn" id="impor">${ikon('unggah')}Impor CSV/Excel</button>
+        <button class="btn primary" id="tambah">${ikon('tambahSiswa')}Tambah siswa</button>
       </div>
     </div>
     <div class="row" style="margin-bottom:.75rem">
@@ -205,7 +298,7 @@ async function halSiswa() {
     const rows = list.filter((s) => (!k || s.kelas === k) && (!q || s.nama.toLowerCase().includes(q) || s.nis.toLowerCase().includes(q)));
     $('#tb').innerHTML = rows.length ? rows.map((s) => `<tr>
       <td class="mono">${esc(s.nis)}</td><td>${esc(s.nama)}</td><td>${esc(s.kelas)}</td><td class="mono">${esc(s.pass)}</td>
-      <td class="num"><button class="btn sm" data-edit="${s.id}">Ubah</button> <button class="btn sm danger" data-del="${s.id}">Hapus</button></td></tr>`).join('')
+      <td class="num"><button class="btn sm" data-edit="${s.id}">${ikon('ubah')}Ubah</button> <button class="btn sm danger" data-del="${s.id}">${ikon('hapus')}Hapus</button></td></tr>`).join('')
       : '<tr><td colspan="5" class="muted">Belum ada data.</td></tr>';
     $$('[data-edit]').forEach((b) => b.onclick = () => formSiswa(list.find((s) => s.id == b.dataset.edit)));
     $$('[data-del]').forEach((b) => b.onclick = async () => {
@@ -214,6 +307,7 @@ async function halSiswa() {
       await api('DELETE', '/api/admin/siswa/' + s.id); toast('Siswa dihapus'); router();
     });
   };
+  if (filterKelasNanti) { $('#fkelas').value = filterKelasNanti; filterKelasNanti = ''; }
   $('#cari').oninput = tampil; $('#fkelas').onchange = tampil; tampil();
   $('#tambah').onclick = () => formSiswa();
   $('#impor').onclick = imporSiswa;
@@ -224,12 +318,86 @@ async function halSiswa() {
   };
 }
 
+// ====================================================== KELAS
+async function halKelas() {
+  const d = await api('GET', '/api/admin/kelas');
+  const total = d.kelas.reduce((n, k) => n + k.jumlah, 0);
+  const tingkat = [...new Set(d.kelas.map((k) => k.tingkat))];
+  const kartu = (k) => `<article class="kelas-kartu">
+      <div class="kk-kepala"><span class="kpi-ikon biru">${ikon('kelas')}</span>
+        <div class="grow"><h3>${esc(k.nama)}</h3><span class="muted small">${k.wali ? `Wali kelas ${esc(k.wali)}` : 'Wali kelas belum diisi'}</span></div>
+        <span class="kk-jml"><b>${k.jumlah}</b><span>siswa</span></span></div>
+      <div class="kk-ujian"><span class="kk-label">Ujian untuk kelas ini</span>
+        ${k.ujian.length ? `<div class="kk-chip">${k.ujian.map((u) => `<a href="#/ujian/${u.id}/pantau" class="${u.terbuka ? 'jalan' : ''}" title="${u.terbuka ? 'Sedang berlangsung' : ''}">${u.terbuka ? '<i class="titik-jalan"></i>' : ''}${esc(u.judul)}</a>`).join('')}</div>`
+          : '<span class="muted small">Belum ada. Pilih kelas ini di pengaturan ujian.</span>'}</div>
+      <div class="kk-aksi">
+        <button class="btn sm" data-lihat="${esc(k.nama)}">${ikon('siswa')}Lihat siswa</button>
+        ${k.jumlah && d.kelas.length > 1 ? `<button class="btn sm" data-pindah="${k.id}">${ikon('pindah')}Pindahkan siswa</button>` : ''}
+        <button class="btn sm" data-edit="${k.id}">${ikon('ubah')}Ubah</button>
+        <button class="btn sm danger" data-del="${k.id}" aria-label="Hapus kelas ${esc(k.nama)}">${ikon('hapus')}</button></div>
+    </article>`;
+  view().innerHTML = `
+    <div class="page-head">
+      <div><h1>Data Kelas</h1><p class="muted" style="margin:0">${d.kelas.length} kelas, ${total} siswa. Ujian hanya bisa dikerjakan siswa dari kelas yang dipilih di pengaturan ujian.</p></div>
+      <button class="btn primary" id="tambah">${ikon('tambah')}Tambah kelas</button></div>
+    ${d.siswa_tanpa_kelas ? `<div class="alert warn">${d.siswa_tanpa_kelas} siswa belum punya kelas, sehingga hanya bisa mengikuti ujian untuk semua kelas. Atur kelasnya di <a href="#/siswa">Data Siswa</a>.</div>` : ''}
+    ${d.ujian_semua_kelas.length ? `<p class="muted small kelas-semua">${ikon('lembar')}<span>Terbuka untuk semua kelas: ${d.ujian_semua_kelas.map((u) => `<a href="#/ujian/${u.id}/pantau">${esc(u.judul)}</a>`).join(', ')}</span></p>` : ''}
+    ${d.kelas.length ? tingkat.map((t) => `<section class="kelas-tingkat">${tingkat.length > 1 || t ? `<h2>${t ? `Tingkat ${esc(t)}` : 'Tanpa tingkat'}</h2>` : ''}
+        <div class="kelas-grid">${d.kelas.filter((k) => k.tingkat === t).map(kartu).join('')}</div></section>`).join('')
+      : `<div class="kosong"><p>Belum ada kelas. Tambahkan kelas, lalu pilih kelas untuk setiap siswa dan ujian.</p><button class="btn primary" id="tambah2">${ikon('tambah')}Tambah kelas</button></div>`}`;
+  $('#tambah').onclick = () => formKelas();
+  if ($('#tambah2')) $('#tambah2').onclick = () => formKelas();
+  $$('[data-edit]').forEach((b) => b.onclick = () => formKelas(d.kelas.find((k) => k.id == b.dataset.edit)));
+  $$('[data-lihat]').forEach((b) => b.onclick = () => { filterKelasNanti = b.dataset.lihat; location.hash = '#/siswa'; });
+  $$('[data-pindah]').forEach((b) => b.onclick = () => pindahKelas(d.kelas.find((k) => k.id == b.dataset.pindah), d.kelas));
+  $$('[data-del]').forEach((b) => b.onclick = async () => {
+    const k = d.kelas.find((x) => x.id == b.dataset.del);
+    if (k.jumlah) return toast(`Kelas ${k.nama} masih berisi ${k.jumlah} siswa. Pindahkan siswanya dulu.`, 'error');
+    if (!(await konfirmasi('Hapus kelas?', `Kelas <b>${esc(k.nama)}</b> dihapus${k.ujian.length ? ` dan dilepas dari ${k.ujian.length} ujian` : ''}.`, { ok: 'Hapus', bahaya: true }))) return;
+    try { await api('DELETE', '/api/admin/kelas/' + k.id); toast('Kelas dihapus'); router(); } catch (err) { toast(err.message, 'error'); }
+  });
+}
+function formKelas(k = {}) {
+  const m = modal(`<h2>${k.id ? 'Ubah kelas' : 'Tambah kelas'}</h2>
+    <form id="fk">
+      <div class="grid2">
+        <div class="field"><label for="kNama">Nama kelas</label><input type="text" id="kNama" name="nama" value="${esc(k.nama)}" placeholder="mis. 9A" maxlength="40" required></div>
+        <div class="field"><label for="kTingkat">Tingkat</label><input type="text" id="kTingkat" name="tingkat" value="${esc(k.tingkat)}" placeholder="mis. 9" maxlength="20"></div>
+      </div>
+      <div class="field"><label for="kWali">Wali kelas</label><input type="text" id="kWali" name="wali" value="${esc(k.wali)}" placeholder="Nama guru wali kelas" maxlength="120"></div>
+      ${k.id ? '<p class="muted small">Mengganti nama kelas ikut mengubah kelas siswanya dan pilihan kelas di ujian.</p>' : ''}
+      <div class="actions"><button type="button" class="btn" data-close>Batal</button><button class="btn primary">Simpan</button></div>
+    </form>`);
+  const nama = $('#kNama', m), tk = $('#kTingkat', m);
+  if (!k.id) nama.addEventListener('input', () => { if (!tk.dataset.diubah) tk.value = (nama.value.match(/^\d+|^[XVI]+(?=\s|$)/i) || [''])[0].toUpperCase(); });
+  tk.addEventListener('input', () => { tk.dataset.diubah = '1'; });
+  $('#fk', m).onsubmit = async (e) => {
+    e.preventDefault();
+    try { await api('POST', '/api/admin/kelas', { ...formData(e.target), id: k.id }); m.close(); toast('Kelas tersimpan'); router(); }
+    catch (err) { toast(err.message, 'error'); }
+  };
+}
+function pindahKelas(k, semua) {
+  const lain = semua.filter((x) => x.id !== k.id);
+  const m = modal(`<h2>Pindahkan siswa kelas ${esc(k.nama)}</h2>
+    <p>Semua <b>${k.jumlah} siswa</b> kelas ${esc(k.nama)} dipindahkan ke kelas lain, misalnya saat kenaikan kelas. Nilai ujian mereka tidak berubah.</p>
+    <div class="field"><label for="keKelas">Ke kelas</label><select id="keKelas">${lain.map((x) => `<option value="${x.id}">${esc(x.nama)} (${x.jumlah} siswa)</option>`).join('')}</select></div>
+    <div class="actions"><button class="btn" data-close>Batal</button><button class="btn primary" id="go">${ikon('pindah')}Pindahkan</button></div>`);
+  $('#go', m).onclick = async () => {
+    try { const r = await api('POST', `/api/admin/kelas/${k.id}/pindah`, { ke: $('#keKelas', m).value }); m.close(); toast(`${r.jumlah} siswa dipindahkan`); router(); }
+    catch (err) { toast(err.message, 'error'); }
+  };
+}
+
 function formSiswa(s = {}) {
   const m = modal(`<h2>${s.id ? 'Ubah' : 'Tambah'} siswa</h2>
     <form id="fs">
       <div class="grid2">
         <div class="field"><label>NIS / No. peserta</label><input type="text" name="nis" value="${esc(s.nis)}" required></div>
-        <div class="field"><label>Kelas</label><input type="text" name="kelas" value="${esc(s.kelas)}" placeholder="mis. 9A"></div>
+        <div class="field"><label>Kelas</label><select name="kelas">
+          <option value="">Tanpa kelas</option>
+          ${[...new Set([...KELAS.map((k) => k.nama), s.kelas].filter(Boolean))].map((k) => `<option ${k === s.kelas ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
+          <div class="muted small">Kelas baru dibuat di <a href="#/kelas" data-close>Data Kelas</a>.</div></div>
       </div>
       <div class="field"><label>Nama lengkap</label><input type="text" name="nama" value="${esc(s.nama)}" required></div>
       <div class="field"><label>Password</label><input type="text" name="pass" value="${esc(s.pass)}" placeholder="Kosongkan untuk dibuat otomatis" class="mono"></div>
@@ -246,7 +414,7 @@ function imporSiswa() {
   const m = modal(`<h2>Impor siswa</h2>
     <p>Siapkan file <b>CSV</b> (di Excel: <i>File → Save As → CSV</i>) dengan kolom berurutan:</p>
     <p class="mono small" style="background:#f4f6f5;padding:.5rem .7rem;border-radius:6px">nis ; nama ; kelas ; password</p>
-    <p class="muted small">Password boleh dikosongkan (dibuat otomatis). NIS yang sudah ada akan diperbarui.</p>
+    <p class="muted small">Password boleh dikosongkan (dibuat otomatis). NIS yang sudah ada akan diperbarui. Kelas yang belum ada otomatis ditambahkan ke Data Kelas.</p>
     <div class="field"><input type="file" id="file" accept=".csv,.txt"></div>
     <div class="field"><label>…atau tempel langsung dari Excel</label><textarea id="teks" rows="6" placeholder="1001	Ahmad Fauzi	9A	&#10;1002	Siti Aminah	9A	"></textarea></div>
     <div class="actions"><button class="btn" id="tpl" style="margin-right:auto">Unduh contoh</button><button class="btn" data-close>Batal</button><button class="btn primary" id="go">Impor</button></div>`);
@@ -283,7 +451,7 @@ async function halPengguna() {
   const RN = { admin: 'Admin / Operator', guru: 'Guru Mapel', pengawas: 'Pengawas Ruang' };
   view().innerHTML = `
     <div class="page-head"><div><h1>Pengguna</h1><p class="muted" style="margin:0">Akun guru, pengawas, dan admin yang bisa masuk ke panel ini.</p></div>
-      <button class="btn primary" id="tambah">+ Tambah pengguna</button></div>
+      <button class="btn primary" id="tambah">${ikon('tambah')}Tambah pengguna</button></div>
     <div class="card" style="margin-bottom:1rem"><table class="small">
       <tr><td><span class="badge ok">Admin / Operator</span></td><td>Semua menu: siswa, pengguna, identitas sekolah, backup, seluruh ujian.</td></tr>
       <tr><td><span class="badge">Guru Mapel</span></td><td>Membuat dan mengelola ujian & soal miliknya, memantau, melihat nilai dan analisis.</td></tr>
@@ -295,8 +463,8 @@ async function halPengguna() {
         <td>${esc(p.nama)}${p.id === ME.id ? ' <span class="muted small">(Anda)</span>' : ''}</td><td class="mono">${esc(p.username)}</td>
         <td><span class="badge ${p.role === 'admin' ? 'ok' : p.role === 'pengawas' ? 'warn' : ''}">${RN[p.role]}</span></td>
         <td class="num">${p.jml_ujian}</td><td>${p.aktif ? 'Aktif' : '<span class="badge danger">Nonaktif</span>'}</td>
-        <td class="num"><button class="btn sm" data-edit="${p.id}">Ubah</button>
-          ${p.id !== ME.id ? `<button class="btn sm danger" data-del="${p.id}">Hapus</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+        <td class="num"><button class="btn sm" data-edit="${p.id}">${ikon('ubah')}Ubah</button>
+          ${p.id !== ME.id ? `<button class="btn sm danger" data-del="${p.id}">${ikon('hapus')}Hapus</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
   $('#tambah').onclick = () => formPengguna();
   $$('[data-edit]').forEach((b) => b.onclick = () => formPengguna(list.find((p) => p.id == b.dataset.edit)));
   $$('[data-del]').forEach((b) => b.onclick = async () => {
@@ -407,14 +575,14 @@ async function halBackup() {
   const jenis = (n) => n.startsWith('otomatis') ? '<span class="badge">Otomatis harian</span>' : n.startsWith('manual') ? '<span class="badge ok">Manual</span>' : '<span class="badge warn">Pengaman otomatis</span>';
   view().innerHTML = `
     <div class="page-head"><div><h1>Backup & Pulihkan</h1><p class="muted" style="margin:0">Satu file backup berisi seluruh data: siswa, pengguna, ujian, soal + gambar, dan nilai.</p></div>
-      <button class="btn primary" id="buat">Buat backup sekarang</button></div>
+      <button class="btn primary" id="buat">${ikon('arsip')}Buat backup sekarang</button></div>
     <div class="alert info" style="margin-bottom:1rem">Backup otomatis dibuat setiap hari (14 terakhir disimpan). Sebelum menghapus ujian/siswa dan sebelum memulihkan, sistem juga membuat backup pengaman.
       <b>Simpan salinan secara berkala ke flashdisk/Google Drive</b> dengan tombol <i>Unduh</i>.</div>
     <div class="table-wrap" style="margin-bottom:1.5rem"><table>
       <thead><tr><th>File</th><th>Jenis</th><th>Waktu</th><th class="num">Ukuran</th><th></th></tr></thead>
       <tbody>${d.daftar.map((b) => `<tr><td class="mono small">${esc(b.nama)}</td><td>${jenis(b.nama)}</td><td>${waktu(b.waktu)}</td><td class="num">${ukuranFile(b.ukuran)}</td>
-        <td class="num" style="white-space:nowrap"><a class="btn sm" href="/api/admin/backup/unduh/${encodeURIComponent(b.nama)}">Unduh</a>
-        <button class="btn sm danger" data-del="${esc(b.nama)}">Hapus</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Belum ada backup.</td></tr>'}</tbody></table></div>
+        <td class="num" style="white-space:nowrap"><a class="btn sm" href="/api/admin/backup/unduh/${encodeURIComponent(b.nama)}">${ikon('unduh')}Unduh</a>
+        <button class="btn sm danger" data-del="${esc(b.nama)}">${ikon('hapus')}Hapus</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Belum ada backup.</td></tr>'}</tbody></table></div>
     <div class="card" style="max-width:640px">
       <h2>Pulihkan dari file backup</h2>
       <p class="muted small">Seluruh data saat ini akan <b>diganti</b> dengan isi file backup. Data saat ini disimpan dulu sebagai backup pengaman. Semua pengguna akan keluar dan harus login ulang. Tidak bisa dilakukan saat ada siswa sedang ujian.</p>
@@ -554,7 +722,7 @@ async function halUjian() {
   view().innerHTML = `
     <div class="page-head"><div><h1>${ME.role === 'pengawas' ? 'Ujian & Pengawasan' : 'Ujian & Soal'}</h1>
       <p class="muted" style="margin:0">${ME.role === 'guru' ? 'Ujian yang Anda buat.' : ME.role === 'pengawas' ? 'Buka ujian saat dimulai, bacakan token, lalu pantau siswa.' : 'Semua ujian di sekolah.'}</p></div>
-      ${bisaKelola() ? '<button class="btn primary" id="tambah">+ Buat ujian</button>' : ''}</div>
+      ${bisaKelola() ? `<button class="btn primary" id="tambah">${ikon('tambah')}Buat ujian</button>` : ''}</div>
     ${list.length ? `<div class="ujian-daftar">${list.map((u) => `
       <div class="ujian-baris ${u.terbuka ? 'buka' : u.aktif && u.fase === 'akan' ? 'nanti' : ''}">
         <div class="info">
@@ -566,9 +734,9 @@ async function halUjian() {
         <div class="tok" title="Token ujian">${tokenKotak(u.token)}</div>
         <label class="saklar stat-u ${u.aktif ? 'on' : ''}" title="${u.jadwal_mulai ? 'Matikan untuk menahan ujian walau sudah masuk jadwal' : ''}"><input type="checkbox" data-aktif="${u.id}" ${u.aktif ? 'checked' : ''}> ${labelSaklar(u)}</label>
         <div class="aksi">
-          ${u.boleh_kelola ? `<a class="btn sm" href="#/ujian/${u.id}/soal">Soal</a>` : ''}
-          <a class="btn sm" href="#/ujian/${u.id}/pantau">Pantau</a>
-          ${u.boleh_kelola ? `<button class="btn sm" data-edit="${u.id}">Atur</button>` : ''}</div>
+          ${u.boleh_kelola ? `<a class="btn sm" href="#/ujian/${u.id}/soal">${ikon('daftar')}Soal</a>` : ''}
+          <a class="btn sm" href="#/ujian/${u.id}/pantau">${ikon('mata')}Pantau</a>
+          ${u.boleh_kelola ? `<button class="btn sm" data-edit="${u.id}">${ikon('atur')}Atur</button>` : ''}</div>
       </div>`).join('')}</div>`
     : `<div class="kosong"><p>${bisaKelola() ? 'Belum ada ujian. Buat ujian pertama, lalu isi soalnya.' : 'Belum ada ujian. Guru mapel membuat ujian terlebih dahulu.'}</p>
         ${bisaKelola() ? '<button class="btn primary" id="tambah2">Buat ujian</button>' : ''}</div>`}`;
@@ -592,13 +760,19 @@ async function formUjian(u = { durasi: 60, acak_soal: 1, acak_opsi: 0, tampil_ni
       <div class="field"><label>Judul ujian</label><input type="text" name="judul" value="${esc(u.judul)}" placeholder="mis. PAS Ganjil Matematika" required></div>
       <div class="grid2">
         <div class="field"><label>Mata pelajaran</label><input type="text" name="mapel" value="${esc(u.mapel)}"></div>
-        <div class="field"><label>Untuk kelas</label><input type="text" name="kelas" value="${esc(u.kelas)}" placeholder="Kosong = semua kelas" list="dl-kelas">
-          <datalist id="dl-kelas">${kelas.map((k) => `<option value="${esc(k.kelas)}">`).join('')}</datalist>
-          ${kelas.length ? `<div class="muted small">Kelas: ${kelas.map((k) => esc(k.kelas)).join(', ')} — pisahkan dengan koma</div>` : ''}</div>
         <div class="field"><label>Durasi (menit)</label><input type="number" name="durasi" min="1" max="600" value="${u.durasi}" required></div>
         <div class="field"><label>Token</label><div class="row" style="flex-wrap:nowrap"><input type="text" name="token" value="${esc(u.token)}" class="mono" placeholder="Otomatis" style="text-transform:uppercase">
           <button type="button" class="btn sm" id="tokenBaru" title="Buat token acak">Acak</button></div></div>
       </div>
+      <fieldset class="seb-set kelas-set">
+        <legend>Untuk kelas</legend>
+        ${kelas.length ? `<div class="kelas-pilih">
+          <label class="chip-cek"><input type="checkbox" id="kSemua"> Semua kelas</label>
+          ${kelas.map((k) => `<label class="chip-cek"><input type="checkbox" class="k-cek" value="${esc(k.nama)}" data-jml="${k.jumlah}"
+            ${(u.kelas || '').split(',').map((x) => x.trim().toLowerCase()).includes(k.nama.toLowerCase()) ? 'checked' : ''}> ${esc(k.nama)} <span>${k.jumlah}</span></label>`).join('')}
+        </div><div class="muted small" id="kelasKet" style="margin-top:.45rem"></div>`
+        : `<p class="muted small" style="margin:0">Belum ada data kelas, jadi ujian ini terbuka untuk semua siswa.${isAdmin() ? ' Tambahkan kelas di <a href="#/kelas" data-close>Data Kelas</a>.' : ''}</p>`}
+      </fieldset>
       <fieldset class="seb-set jadwal-set">
         <legend>Jadwal ujian</legend>
         <label class="check"><input type="checkbox" id="pakaiJadwal" ${u.jadwal_mulai ? 'checked' : ''}> Buka dan tutup otomatis sesuai jadwal</label>
@@ -655,9 +829,24 @@ async function formUjian(u = { durasi: 60, acak_soal: 1, acak_opsi: 0, tampil_ni
         </div>
       </fieldset>
       <div class="actions">
-        ${u.id ? '<button type="button" class="btn danger" id="hapus" style="margin-right:auto">Hapus</button><button type="button" class="btn" id="salin">Salin ujian</button>' : ''}
+        ${u.id ? `<button type="button" class="btn danger" id="hapus" style="margin-right:auto">${ikon('hapus')}Hapus</button><button type="button" class="btn" id="salin">${ikon('salin')}Salin ujian</button>` : ''}
         <button type="button" class="btn" data-close>Batal</button><button class="btn primary">Simpan</button></div>
     </form>`);
+  const kelasDipilih = () => $$('.k-cek', m).filter((c) => c.checked);
+  const aturKelas = () => {
+    if (!$('#kSemua', m)) return;
+    const pilih = kelasDipilih(), total = kelas.reduce((n, k) => n + k.jumlah, 0);
+    $('#kSemua', m).checked = !pilih.length;
+    $$('.chip-cek', m).forEach((l) => l.classList.toggle('on', $('input', l).checked));
+    $('#kelasKet', m).textContent = pilih.length
+      ? `${pilih.length} kelas dipilih, ${pilih.reduce((n, c) => n + Number(c.dataset.jml), 0)} siswa bisa mengerjakan ujian ini.`
+      : `Semua kelas, ${total} siswa bisa mengerjakan ujian ini.`;
+  };
+  if ($('#kSemua', m)) {
+    $('#kSemua', m).onchange = () => { $$('.k-cek', m).forEach((c) => { c.checked = false; }); aturKelas(); };
+    $$('.k-cek', m).forEach((c) => c.onchange = aturKelas);
+    aturKelas();
+  }
   const aturSEB = () => $('#sebRinci', m).classList.toggle('hidden', $('#sebMode', m).value === '0');
   $('#sebMode', m).onchange = aturSEB; aturSEB();
   const aturKeluar = () => {
@@ -702,7 +891,7 @@ async function formUjian(u = { durasi: 60, acak_soal: 1, acak_opsi: 0, tampil_ni
     e.preventDefault();
     try {
       const pakai = $('#pakaiJadwal', m).checked;
-      const r = await api('POST', '/api/staf/ujian', { ...formData(e.target), id: u.id,
+      const r = await api('POST', '/api/staf/ujian', { ...formData(e.target), id: u.id, kelas: kelasDipilih().map((c) => c.value).join(', '),
         jadwal_mulai: pakai ? waktuInput($('#jMulai', m)) : 0, jadwal_selesai: pakai ? waktuInput($('#jSelesai', m)) : 0 });
       m.close(); toast('Tersimpan');
       if (!u.id) location.hash = `#/ujian/${r.id}/soal`; else router();
@@ -715,8 +904,8 @@ async function halUjianDetail(parts) {
   const u = await api('GET', '/api/staf/ujian/' + id);
   const tab = parts[2] || (u.boleh_kelola ? 'soal' : 'pantau');
   const tabs = [
-    u.boleh_kelola && ['soal', 'Soal'], ['pantau', 'Pantau & Hasil'], u.boleh_kelola && ['koreksi', 'Koreksi Essay'],
-    u.boleh_kelola && ['analisis', 'Analisis Soal'], ['cetak', 'Cetak Dokumen'],
+    u.boleh_kelola && ['soal', 'Soal', 'daftar'], ['pantau', 'Pantau & Hasil', 'mata'], u.boleh_kelola && ['koreksi', 'Koreksi', 'koreksi'],
+    u.boleh_kelola && ['analisis', 'Analisis Soal', 'grafik'], ['cetak', 'Cetak Dokumen', 'cetak'],
   ].filter(Boolean);
   view().innerHTML = `
     <p class="small" style="margin-bottom:.4rem"><a href="#/ujian">← Semua ujian</a></p>
@@ -727,7 +916,7 @@ async function halUjianDetail(parts) {
       <div class="row">
         <div title="Token ujian, bacakan ke siswa">${tokenKotak(u.token, true)}</div>
         <label class="saklar ${u.aktif ? 'on' : ''}"><input type="checkbox" id="aktif" ${u.aktif ? 'checked' : ''}> ${labelSaklar(u, true)}</label>
-        ${u.boleh_kelola ? '<button class="btn" id="atur">Pengaturan</button>' : ''}
+        ${u.boleh_kelola ? `<button class="btn" id="atur">${ikon('atur')}Pengaturan</button>` : ''}
       </div>
     </div>
     ${u.seb_mode ? `<div class="seb-panel">
@@ -741,7 +930,7 @@ async function halUjianDetail(parts) {
       <p class="muted small" style="margin:.5rem 0 0">Siswa yang membuka daftar ujian di browser biasa akan melihat tombol <b>Buka di Safe Exam Browser</b>.
         Di Chrome/Edge biasa, ujian ini tidak bisa dimulai.</p>
     </div>` : ''}
-    <div class="subtabs">${tabs.map(([k, l]) => `<a href="#/ujian/${id}/${k}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</div>
+    <div class="subtabs">${tabs.map(([k, l, ik]) => `<a href="#/ujian/${id}/${k}" class="${tab === k ? 'on' : ''}">${ikon(ik)}${l}</a>`).join('')}</div>
     <div id="sub"></div>`;
   $('#aktif').onchange = async (e) => {
     try { await api('POST', `/api/staf/ujian/${u.id}/aktif`, { aktif: e.target.checked }); toast(e.target.checked ? 'Ujian dibuka' : 'Ujian ditutup'); }
@@ -754,7 +943,10 @@ async function halUjianDetail(parts) {
   const tandai = () => { st.classList.toggle('lebih-kiri', st.scrollLeft > 4); st.classList.toggle('lebih-kanan', st.scrollLeft + st.clientWidth < st.scrollWidth - 4); };
   const on = $('.subtabs a.on'); if (on) st.scrollLeft = on.offsetLeft - (st.clientWidth - on.offsetWidth) / 2;
   st.addEventListener('scroll', tandai, { passive: true }); tandai();
-  const fn = { soal: halSoal, pantau: halPantau, koreksi: halKoreksi, analisis: halAnalisis, cetak: halCetak }[tab] || halPantau;
+  const fn = { soal: halSoal, pantau: halPantau, koreksi: parts[3] === 'pg' ? halKoreksiPG : halKoreksi, analisis: halAnalisis, cetak: halCetak }[tab] || halPantau;
+  if (tab === 'koreksi') $('#sub').insertAdjacentHTML('beforebegin', `<div class="tabs pilih-koreksi" role="tablist" aria-label="Jenis koreksi">
+    <a role="tab" href="#/ujian/${u.id}/koreksi/pg" class="${parts[3] === 'pg' ? 'on' : ''}" aria-selected="${parts[3] === 'pg'}">Pilihan ganda</a>
+    <a role="tab" href="#/ujian/${u.id}/koreksi" class="${parts[3] !== 'pg' ? 'on' : ''}" aria-selected="${parts[3] !== 'pg'}">Essay</a></div>`);
   return fn(u);
 }
 
@@ -768,12 +960,12 @@ async function halSoal(u) {
     : '0 soal';
   $('#sub').innerHTML = `
     <div class="row spread" style="margin-bottom:.8rem"><span class="muted">${ringkas}</span>
-      <div class="row"><button class="btn" id="impor">Impor CSV/Excel</button><button class="btn primary" id="tambah">+ Tambah soal</button></div></div>
+      <div class="row"><button class="btn" id="impor">${ikon('unggah')}Impor CSV/Excel</button><button class="btn primary" id="tambah">${ikon('tambah')}Tambah soal</button></div></div>
     <div>${list.length ? list.map((s, i) => `<div class="soal-item">
       <div class="row spread" style="align-items:flex-start;flex-wrap:nowrap"><div class="grow"><span class="no">${i + 1}.</span><span class="q">${esc(s.pertanyaan)}</span>
         ${s.gambar ? `<img src="/gambar/${esc(s.gambar)}" alt="">` : ''}</div>
         <div class="row" style="flex-wrap:nowrap"><span class="poin-tag" title="Poin soal ini">${angkaID(s.poin)} poin</span>
-          <button class="btn sm" data-edit="${s.id}">Ubah</button><button class="btn sm danger" data-del="${s.id}">Hapus</button></div></div>
+          <button class="btn sm" data-edit="${s.id}">${ikon('ubah')}Ubah</button><button class="btn sm danger" data-del="${s.id}">${ikon('hapus')}Hapus</button></div></div>
       ${s.tipe === 'essay'
         ? `<div class="essay-info"><span class="badge">Essay, dikoreksi manual</span>${s.pedoman ? `<p class="small"><b>Pedoman jawaban:</b> ${esc(s.pedoman)}</p>` : ''}</div>`
         : `<ol>${['a', 'b', 'c', 'd', 'e'].filter((k) => s[k]).map((k) => `<li class="${s.kunci === k.toUpperCase() ? 'kunci' : ''}"${s.kunci === k.toUpperCase() ? ' title="Kunci jawaban"' : ''}>
@@ -917,7 +1109,7 @@ async function halPantau(u) {
     try { d = await api('GET', `/api/staf/ujian/${u.id}/peserta`); } catch (e) { return; }
     const P = d.peserta;
     const selesai = P.filter((p) => p.status === 'selesai');
-    const rata = selesai.length ? (selesai.reduce((a, p) => a + (p.nilai || 0), 0) / selesai.length).toFixed(2) : '–';
+    const rata = selesai.length ? angkaID(selesai.reduce((a, p) => a + (p.nilai || 0), 0) / selesai.length) : '–';
     const geserLama = $('.peta-scroll') ? [$('.peta-scroll').scrollLeft, $('.peta-scroll').scrollTop] : null;
     requestAnimationFrame(() => { if (geserLama && $('.peta-scroll')) [$('.peta-scroll').scrollLeft, $('.peta-scroll').scrollTop] = geserLama; });
     // Siswa yang dikunci atau baru keluar tab (2 menit terakhir) disorot dan dinaikkan ke atas.
@@ -928,17 +1120,17 @@ async function halPantau(u) {
     const sisa = (p) => { const ms = p.batas - d.sekarang; if (ms <= 0) return '0:00'; const m = Math.floor(ms / 60000); return `${m}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`; };
     $('#sub').innerHTML = `
       <div class="stats" style="margin-bottom:1rem">
-        <div class="card stat"><div class="v">${P.length - selesai.length}</div><div class="l">Sedang mengerjakan</div></div>
-        <div class="card stat"><div class="v">${selesai.length}</div><div class="l">Selesai</div></div>
-        <div class="card stat"><div class="v">${d.belum.length}</div><div class="l">Belum mulai</div></div>
-        <div class="card stat"><div class="v">${rata}</div><div class="l">Rata-rata nilai</div></div>
+        <div class="card stat"><span class="kpi-ikon ${P.length - selesai.length ? 'kuning' : 'netral'}">${ikon('tulis')}</span><div><div class="v">${P.length - selesai.length}</div><div class="l">Sedang mengerjakan</div></div></div>
+        <div class="card stat"><span class="kpi-ikon ${selesai.length ? 'hijau' : 'netral'}">${ikon('selesai')}</span><div><div class="v">${selesai.length}</div><div class="l">Selesai</div></div></div>
+        <div class="card stat"><span class="kpi-ikon netral">${ikon('tunggu')}</span><div><div class="v">${d.belum.length}</div><div class="l">Belum mulai</div></div></div>
+        <div class="card stat"><span class="kpi-ikon biru">${ikon('grafik')}</span><div><div class="v">${rata}</div><div class="l">Rata-rata nilai</div></div></div>
       </div>
       <div class="row spread" style="margin-bottom:.6rem">
         <div class="tabs pilih-tampil" role="tablist" aria-label="Tampilan">
           <button type="button" role="tab" data-mode="daftar" class="${pantauMode === 'daftar' ? 'on' : ''}" aria-selected="${pantauMode === 'daftar'}">Daftar siswa</button>
           <button type="button" role="tab" data-mode="peta" class="${pantauMode === 'peta' ? 'on' : ''}" aria-selected="${pantauMode === 'peta'}">Peta jawaban</button></div>
         <span class="row" style="gap:.6rem"><span class="muted small">Diperbarui otomatis tiap 5 detik</span>
-        <a class="btn" href="/api/staf/ujian/${u.id}/export">Unduh nilai (Excel/CSV)</a></span></div>
+        <a class="btn" href="/api/staf/ujian/${u.id}/export">${ikon('unduh')}Unduh nilai (Excel/CSV)</a></span></div>
       ${jmlKunci ? `<div class="alert error kunci-info"><span><b>${jmlKunci} siswa dikunci</b> karena terlalu sering keluar dari halaman ujian. Waktu mereka tetap berjalan.</span></div>` : ''}
       ${pantauMode === 'peta' ? petaJawaban(P, u) : ''}
       <div class="table-wrap tw-pantau ${pantauMode === 'peta' ? 'hidden' : ''}"><table>
@@ -951,10 +1143,10 @@ async function halPantau(u) {
           <td class="num">${p.keluar_tab ? `<span class="badge danger">${p.keluar_tab}×</span>${baruKeluar(p) ? `<br><span class="small teks-bahaya">${waktuLalu(d.sekarang - p.keluar_terakhir)}</span>` : ''}` : '0'}</td>
           <td class="small">${waktu(p.mulai)}</td>
           <td class="num" style="white-space:nowrap">
-            ${p.terkunci ? `<button class="btn sm primary" data-buka="${p.id}">Buka kunci</button>` : ''}
-            <button class="btn sm" data-waktu="${p.id}">+ Waktu</button>
-            ${p.status !== 'selesai' ? `<button class="btn sm" data-stop="${p.id}">Hentikan</button>` : ''}
-            ${u.boleh_kelola ? `<button class="btn sm danger" data-reset="${p.id}" title="Hapus pengerjaan agar siswa bisa mengulang">Reset</button>` : ''}</td></tr>`).join('')
+            ${p.terkunci ? `<button class="btn sm primary" data-buka="${p.id}">${ikon('bukaKunci')}Buka kunci</button>` : ''}
+            <button class="btn sm" data-waktu="${p.id}">${ikon('waktu')}Waktu</button>
+            ${p.status !== 'selesai' ? `<button class="btn sm" data-stop="${p.id}">${ikon('henti')}Hentikan</button>` : ''}
+            ${u.boleh_kelola ? `<button class="btn sm danger" data-reset="${p.id}" title="Hapus pengerjaan agar siswa bisa mengulang">${ikon('ulang')}Reset</button>` : ''}</td></tr>`).join('')
           || '<tr><td colspan="11" class="muted">Belum ada siswa yang mulai.</td></tr>'}</tbody></table></div>
       <div class="pantau-kartu ${pantauMode === 'peta' ? 'hidden' : ''}">${P.map((p) => {
         const essay = p.belum_dikoreksi ? (u.boleh_kelola ? `<a class="badge warn" href="#/ujian/${u.id}/koreksi">${p.belum_dikoreksi} essay belum dikoreksi</a>` : `<span class="badge warn">${p.belum_dikoreksi} essay belum dikoreksi</span>`) : '';
@@ -967,9 +1159,9 @@ async function halPantau(u) {
           <div class="pk-bar" role="img" aria-label="${p.terjawab} dari ${p.jml_soal} soal dijawab"><i style="width:${persen}%"></i></div>
           <div class="pk-fakta"><span><b>${p.terjawab}/${p.jml_soal}</b> dijawab</span>${p.benar != null ? `<span><b>${p.benar}</b> benar</span>` : ''}
             <span>${p.keluar_tab ? `<span class="badge danger">keluar tab ${p.keluar_tab}×</span>` : 'tidak keluar tab'}</span>${essay}</div>
-          <div class="pk-aksi">${p.terkunci ? `<button class="btn sm primary" data-buka="${p.id}">Buka kunci</button>` : ''}<button class="btn sm" data-waktu="${p.id}">+ Waktu</button>
-            ${p.status !== 'selesai' ? `<button class="btn sm" data-stop="${p.id}">Hentikan</button>` : ''}
-            ${u.boleh_kelola ? `<button class="btn sm danger" data-reset="${p.id}">Reset</button>` : ''}</div>
+          <div class="pk-aksi">${p.terkunci ? `<button class="btn sm primary" data-buka="${p.id}">${ikon('bukaKunci')}Buka kunci</button>` : ''}<button class="btn sm" data-waktu="${p.id}">${ikon('waktu')}Waktu</button>
+            ${p.status !== 'selesai' ? `<button class="btn sm" data-stop="${p.id}">${ikon('henti')}Hentikan</button>` : ''}
+            ${u.boleh_kelola ? `<button class="btn sm danger" data-reset="${p.id}">${ikon('ulang')}Reset</button>` : ''}</div>
         </article>`;
       }).join('') || '<div class="kosong"><p>Belum ada siswa yang mulai.</p></div>'}</div>
       ${d.belum.length ? `<details style="margin-top:1rem"><summary class="muted">Siswa yang belum mulai (${d.belum.length})</summary>
@@ -1009,7 +1201,7 @@ let koreksiSoalAktif = {};
 async function halKoreksi(u) {
   const d = await api('GET', `/api/staf/ujian/${u.id}/koreksi`);
   if (!d.soal.length) {
-    $('#sub').innerHTML = '<div class="kosong"><p>Ujian ini tidak punya soal essay. Soal pilihan ganda sudah dinilai otomatis.</p></div>'; return;
+    $('#sub').innerHTML = `<div class="kosong"><p>Ujian ini tidak punya soal essay. Soal pilihan ganda dinilai otomatis; bila ada kunci yang salah, perbaiki di <a href="#/ujian/${u.id}/koreksi/pg">Koreksi pilihan ganda</a>.</p></div>`; return;
   }
   if (!d.peserta.length) {
     $('#sub').innerHTML = '<div class="kosong"><p>Belum ada siswa yang mengumpulkan jawaban. Koreksi bisa dimulai setelah siswa menekan Kumpulkan atau waktunya habis.</p></div>'; return;
@@ -1100,6 +1292,66 @@ async function halKoreksi(u) {
 }
 
 // ------------------------------------------------------ analisis butir soal
+// Koreksi pilihan ganda: ganti kunci, terima jawaban lain sebagai benar, atau jadikan bonus. Nilai dihitung ulang.
+const tandaKunci = (s) => `<b>${s.kunci}</b>${s.kunci_alt ? `<span class="kunci-alt" title="Juga dianggap benar">+${s.kunci_alt.split('').join(',')}</span>` : ''}${s.bonus ? ' <span class="badge ok">Bonus</span>' : ''}`;
+async function halKoreksiPG(u) {
+  const d = await api('GET', `/api/staf/ujian/${u.id}/analisis`);
+  const pg = d.soal.filter((s) => s.tipe === 'pg');
+  if (!pg.length) { $('#sub').innerHTML = '<div class="kosong"><p>Ujian ini tidak punya soal pilihan ganda.</p></div>'; return; }
+  const n = d.jumlah_peserta;
+  $('#sub').innerHTML = `
+    <p class="muted">${n ? `Berdasarkan ${n} siswa yang sudah selesai.` : 'Belum ada siswa yang selesai; perubahan kunci tetap berlaku untuk penilaian nanti.'}
+      Bila kunci salah atau soalnya bermasalah, tekan <b>Koreksi</b>. Nilai semua siswa langsung dihitung ulang dan tercatat di Riwayat Aktivitas.</p>
+    <div class="table-wrap"><table class="tabel-kpg">
+      <thead><tr><th>No</th><th>Soal</th><th>Kunci</th><th>Benar</th>${OPSI_TAMPIL.map((x) => `<th class="num">${x}</th>`).join('')}<th class="num">Kosong</th><th></th></tr></thead>
+      <tbody>${pg.map((s) => { const benar = (x) => s.bonus || x === s.kunci || (s.kunci_alt || '').includes(x); return `<tr class="${s.persen_benar != null && s.persen_benar < 30 && !s.bonus ? 'kpg-curiga' : ''}">
+        <td>${s.no}</td><td class="small">${esc(s.pertanyaan)}</td><td style="white-space:nowrap">${tandaKunci(s)}</td>
+        <td>${s.persen_benar != null ? `${s.persen_benar}%` : '–'}</td>
+        ${OPSI_TAMPIL.map((x) => `<td class="num ${benar(x) && s.opsi[x] ? 'kpg-benar' : ''}">${s.opsi[x] ? s.pilihan[x] : '<span class="muted">–</span>'}</td>`).join('')}
+        <td class="num">${s.pilihan.kosong}</td>
+        <td class="num"><button class="btn sm" data-kpg="${s.id}">${ikon('ubah')}Koreksi</button></td></tr>`; }).join('')}</tbody></table></div>
+    <p class="muted small">Baris berwarna: kurang dari 30% siswa menjawab benar. Cek apakah kuncinya tepat.</p>`;
+  $$('[data-kpg]').forEach((b) => b.onclick = () => formKoreksiPG(u, pg.find((s) => s.id == b.dataset.kpg), n));
+}
+const OPSI_TAMPIL = ['A', 'B', 'C', 'D', 'E'];
+function formKoreksiPG(u, s, n) {
+  const opsi = OPSI_TAMPIL.filter((x) => s.opsi[x]);
+  const m = modal(`<h2>Koreksi soal no. ${s.no}</h2>
+    <p class="small" style="margin-top:-.3rem">${esc(s.pertanyaan)}</p>
+    <form id="fkpg">
+      <div class="kpg-opsi" role="group" aria-label="Kunci jawaban">
+        <div class="kpg-kepala"><span>Kunci</span><span>Juga benar</span><span>Pilihan</span><span class="num">Dipilih</span></div>
+        ${opsi.map((x) => `<div class="kpg-baris">
+          <span><input type="radio" name="kunci" value="${x}" ${x === s.kunci ? 'checked' : ''} aria-label="Kunci ${x}"></span>
+          <span><input type="checkbox" class="kpg-alt" value="${x}" ${(s.kunci_alt || '').includes(x) ? 'checked' : ''} aria-label="Jawaban ${x} juga benar"></span>
+          <span><b>${x}.</b> ${esc(s.opsi[x])}</span>
+          <span class="num">${s.pilihan[x]}<div class="bar"><i style="width:${n ? Math.round((s.pilihan[x] / n) * 100) : 0}%"></i></div></span></div>`).join('')}
+      </div>
+      <label class="check" style="margin-top:.8rem"><input type="checkbox" id="kpgBonus" ${s.bonus ? 'checked' : ''}> <span>Jadikan <b>soal bonus</b>: semua siswa mendapat poin soal ini, termasuk yang tidak menjawab</span></label>
+      <p class="kpg-pratinjau" id="kpgPrev"></p>
+      <div class="actions"><button type="button" class="btn" data-close>Batal</button><button class="btn primary">Simpan dan hitung ulang nilai</button></div>
+    </form>`);
+  const hitung = () => {
+    const kunci = $('[name=kunci]:checked', m).value, bonus = $('#kpgBonus', m).checked;
+    $$('.kpg-alt', m).forEach((c) => { if (c.value === kunci) c.checked = false; c.disabled = c.value === kunci || bonus; });
+    $$('[name=kunci]', m).forEach((r) => { r.disabled = bonus; });
+    $('.kpg-opsi', m).classList.toggle('mati', bonus);
+    const terima = [kunci, ...$$('.kpg-alt', m).filter((c) => c.checked).map((c) => c.value)];
+    const jml = bonus ? n : terima.reduce((a, x) => a + s.pilihan[x], 0);
+    const lama = s.bonus ? n : [s.kunci, ...(s.kunci_alt || '').split('')].filter(Boolean).reduce((a, x) => a + (s.pilihan[x] || 0), 0);
+    $('#kpgPrev', m).innerHTML = n ? `Benar: <b>${jml} dari ${n} siswa</b>${jml !== lama ? ` (sebelumnya ${lama})` : ''}.` : 'Belum ada siswa yang selesai.';
+  };
+  $$('input', m).forEach((i) => i.addEventListener('change', hitung)); hitung();
+  $('#fkpg', m).onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const r = await api('POST', `/api/staf/soal/${s.id}/koreksi-pg`, { kunci: $('[name=kunci]:checked', m).value,
+        kunci_alt: $$('.kpg-alt', m).filter((c) => c.checked).map((c) => c.value).join(''), bonus: $('#kpgBonus', m).checked });
+      m.close(); toast(r.berubah ? `Tersimpan. Nilai ${r.berubah} siswa berubah.` : 'Tersimpan'); router();
+    } catch (err) { toast(err.message, 'error'); }
+  };
+}
+
 async function halAnalisis(u) {
   const d = await api('GET', `/api/staf/ujian/${u.id}/analisis`);
   if (!d.jumlah_peserta) { $('#sub').innerHTML = '<div class="kosong"><p>Analisis butir soal muncul setelah ada siswa yang menyelesaikan ujian ini.</p></div>'; return; }
@@ -1115,23 +1367,24 @@ async function halAnalisis(u) {
       <td class="num">${s.kosong}</td></tr>`;
   };
   $('#sub').innerHTML = `
-    <p class="muted">Berdasarkan ${d.jumlah_peserta} siswa yang sudah selesai. Soal dengan persentase benar sangat rendah perlu dicek kuncinya atau kalimat soalnya.</p>
+    <p class="muted">Berdasarkan ${d.jumlah_peserta} siswa yang sudah selesai. Soal dengan persentase benar sangat rendah perlu dicek kuncinya atau kalimat soalnya.
+      Kunci yang salah bisa diperbaiki di <a href="#/ujian/${u.id}/koreksi/pg">Koreksi pilihan ganda</a>.</p>
     <div class="table-wrap"><table>
       <thead><tr><th>No</th><th>Soal</th><th>Kunci</th><th>% benar</th><th>Kategori</th><th class="num">A</th><th class="num">B</th><th class="num">C</th><th class="num">D</th><th class="num">E</th><th class="num">Kosong</th></tr></thead>
       <tbody>${d.soal.map((s) => { if (s.tipe === 'essay') return barisEssay(s); const [k, c] = kat(s.persen_benar); return `<tr>
-        <td>${s.no}</td><td class="small">${esc(s.pertanyaan)}</td><td><b>${s.kunci}</b></td>
+        <td>${s.no}</td><td class="small">${esc(s.pertanyaan)}</td><td style="white-space:nowrap">${tandaKunci(s)}</td>
         <td><div class="row" style="flex-wrap:nowrap;gap:.4rem"><div class="bar ${c}"><i style="width:${s.persen_benar}%"></i></div>${s.persen_benar}%</div></td>
         <td><span class="badge ${c === 'rendah' ? 'danger' : c === 'sedang' ? 'warn' : 'ok'}">${k}</span></td>
-        ${['A', 'B', 'C', 'D', 'E', 'kosong'].map((x) => `<td class="num" ${x === s.kunci ? 'style="font-weight:700;color:var(--primary)"' : ''}>${s.pilihan[x]}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div>`;
+        ${['A', 'B', 'C', 'D', 'E', 'kosong'].map((x) => `<td class="num ${x === s.kunci || (s.kunci_alt || '').includes(x) ? 'kpg-benar' : ''}">${s.pilihan[x]}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div>`;
 }
 
 // ------------------------------------------------------ cetak dokumen
 async function halCetak(u) {
   $('#sub').innerHTML = `
     <div class="exam-list">
-      <div class="card stack"><h3>Daftar hadir</h3><p class="muted small" style="margin:0">Nama siswa yang berhak ikut, kolom tanda tangan, dan pengawas.</p><button class="btn" id="hadir">Cetak daftar hadir</button></div>
-      <div class="card stack"><h3>Berita acara</h3><p class="muted small" style="margin:0">Jumlah peserta hadir/tidak hadir, catatan kejadian, tanda tangan pengawas.</p><button class="btn" id="ba">Cetak berita acara</button></div>
-      <div class="card stack"><h3>Rekap nilai</h3><p class="muted small" style="margin:0">Daftar nilai per kelas dengan kop sekolah dan tanda tangan guru.</p><button class="btn" id="rekap">Cetak rekap nilai</button></div>
+      <div class="card stack"><h3>Daftar hadir</h3><p class="muted small" style="margin:0">Nama siswa yang berhak ikut, kolom tanda tangan, dan pengawas.</p><button class="btn" id="hadir">${ikon('cetak')}Cetak daftar hadir</button></div>
+      <div class="card stack"><h3>Berita acara</h3><p class="muted small" style="margin:0">Jumlah peserta hadir/tidak hadir, catatan kejadian, tanda tangan pengawas.</p><button class="btn" id="ba">${ikon('cetak')}Cetak berita acara</button></div>
+      <div class="card stack"><h3>Rekap nilai</h3><p class="muted small" style="margin:0">Daftar nilai per kelas dengan kop sekolah dan tanda tangan guru.</p><button class="btn" id="rekap">${ikon('cetak')}Cetak rekap nilai</button></div>
     </div>
     <div class="field" style="max-width:320px;margin-top:1rem"><label>Kelas yang dicetak</label><select id="ck"><option value="">Semua kelas</option></select></div>`;
   const d = await api('GET', `/api/staf/ujian/${u.id}/peserta`);
@@ -1175,7 +1428,7 @@ async function halCetak(u) {
   $('#rekap').onclick = () => cetakDokumen('Rekap nilai', pilih().map((k) => {
     const s = d.berhak.filter((x) => x.kelas === k);
     const nilai = s.map((x) => nilaiMap.get(x.nis)).filter((p) => p && p.nilai != null);
-    const rata = nilai.length ? (nilai.reduce((a, p) => a + p.nilai, 0) / nilai.length).toFixed(2) : '-';
+    const rata = nilai.length ? angkaID(nilai.reduce((a, p) => a + p.nilai, 0) / nilai.length) : '-';
     return `<div class="halaman">${kopSurat(ID, 'Rekap Nilai Ujian')}${info(k)}
       <table><thead><tr><th style="width:30px">No</th><th style="width:90px">NIS</th><th>Nama</th><th style="width:70px">Benar</th><th style="width:70px">Nilai</th><th style="width:110px">Keterangan</th></tr></thead>
       <tbody>${s.map((x, i) => { const p = nilaiMap.get(x.nis); return `<tr><td style="text-align:center">${i + 1}</td><td>${esc(x.nis)}</td><td>${esc(x.nama)}</td>

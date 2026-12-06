@@ -18,7 +18,7 @@ const os = require('node:os');
 const { exec } = require('node:child_process');
 const { DatabaseSync } = require('node:sqlite');
 
-const VERSI = '2.6.1';
+const VERSI = '2.6.2';
 let IS_SEA = false;
 try { IS_SEA = require('node:sea').isSea(); } catch { /* bukan SEA */ }
 
@@ -131,6 +131,19 @@ function bukaDB() {
     db.exec(`ALTER TABLE peserta ADD COLUMN terkunci INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE peserta ADD COLUMN keluar_terakhir INTEGER NOT NULL DEFAULT 0;`);
   }
+  // --- migrasi v2.6.2: data kelas (dihubungkan ke siswa dan ujian lewat nama kelas)
+  if (!tabelAda('kelas')) {
+    db.exec(`CREATE TABLE kelas (id INTEGER PRIMARY KEY, nama TEXT UNIQUE NOT NULL COLLATE NOCASE,
+      tingkat TEXT NOT NULL DEFAULT '', wali TEXT NOT NULL DEFAULT '')`);
+    const nama = new Set(all("SELECT DISTINCT kelas FROM siswa WHERE kelas <> ''").map((r) => r.kelas.trim()));
+    for (const u of all("SELECT kelas FROM ujian WHERE kelas <> ''")) u.kelas.split(',').map((x) => x.trim()).filter(Boolean).forEach((k) => nama.add(k));
+    for (const k of nama) run('INSERT OR IGNORE INTO kelas (nama, tingkat) VALUES (?, ?)', k, (k.match(/^\d+|^[XVI]+(?=\b|[^A-Z])/i) || [''])[0].toUpperCase());
+  }
+  // --- migrasi v2.6.2: koreksi pilihan ganda (kunci tambahan yang juga dianggap benar, soal bonus)
+  if (!kolomAda('soal', 'kunci_alt')) {
+    db.exec(`ALTER TABLE soal ADD COLUMN kunci_alt TEXT NOT NULL DEFAULT '';
+      ALTER TABLE soal ADD COLUMN bonus INTEGER NOT NULL DEFAULT 0;`);
+  }
   if (tabelAda('admin')) {
     tx(() => {
       db.exec(`INSERT OR IGNORE INTO pengguna (username, nama, role, pass)
@@ -204,8 +217,13 @@ const bulat2 = (x) => Math.round(x * 100) / 100;
 const poinSoal = (s) => (s.poin > 0 ? s.poin : 1);
 // Nilai = poin yang diperoleh / total poin × 100.
 // Pilihan ganda dinilai otomatis; essay memakai skor dari guru (essay kosong otomatis 0).
+// Jawaban PG benar bila sama dengan kunci atau salah satu kunci tambahan. Soal bonus: semua siswa mendapat poinnya.
+function benarPG(s, jawab) {
+  if (s.bonus) return true;
+  return !!jawab && (jawab === s.kunci || String(s.kunci_alt || '').includes(jawab));
+}
 function hitungNilai(p) {
-  const soal = all('SELECT id, tipe, kunci, poin FROM soal WHERE ujian_id = ?', p.ujian_id);
+  const soal = all('SELECT id, tipe, kunci, kunci_alt, bonus, poin FROM soal WHERE ujian_id = ?', p.ujian_id);
   const jaw = JSON.parse(p.jawaban || '{}');
   const skor = JSON.parse(p.skor || '{}');
   let benar = 0, dapat = 0, totalPoin = 0, belum = 0;
@@ -218,7 +236,7 @@ function hitungNilai(p) {
         dapat += k;
         if (k >= poin) benar++;
       } else if (String(jaw[s.id] || '').trim()) belum++;
-    } else if (jaw[s.id] && jaw[s.id] === s.kunci) { benar++; dapat += poin; }
+    } else if (benarPG(s, jaw[s.id])) { benar++; dapat += poin; }
   }
   const nilai = totalPoin ? bulat2((dapat / totalPoin) * 100) : 0;
   return { benar, nilai, total: soal.length, dapat: bulat2(dapat), total_poin: bulat2(totalPoin), belum_dikoreksi: belum };
@@ -783,8 +801,80 @@ setTimeout(() => {
 }, 5000).unref();
 setInterval(() => cekUpdate().catch(() => {}), 6 * 3600_000).unref();
 
-route('GET', /^\/api\/staf\/kelas$/, 'staf', async () =>
-  all("SELECT kelas, COUNT(*) jumlah FROM siswa WHERE kelas <> '' GROUP BY kelas ORDER BY kelas"));
+// Data kelas. Siswa dan ujian terhubung ke kelas lewat namanya (ujian.kelas = daftar nama kelas dipisah koma).
+const daftarKelasUjian = (u) => String(u.kelas || '').split(',').map((x) => x.trim()).filter(Boolean);
+function semuaKelas() {
+  const jml = new Map(all("SELECT kelas, COUNT(*) n FROM siswa WHERE kelas <> '' GROUP BY kelas").map((r) => [r.kelas.toLowerCase(), r.n]));
+  return all('SELECT id, nama, tingkat, wali FROM kelas ORDER BY tingkat, nama')
+    .map((k) => ({ ...k, kelas: k.nama, jumlah: jml.get(k.nama.toLowerCase()) || 0 }));
+}
+function pastikanKelas(nama) { // dipakai saat simpan/impor siswa: kelas baru otomatis ditambahkan
+  nama = teks(nama, 40);
+  if (nama && !get('SELECT 1 FROM kelas WHERE nama = ?', nama))
+    run('INSERT INTO kelas (nama, tingkat) VALUES (?, ?)', nama, (nama.match(/^\d+/) || [''])[0]);
+  return nama ? get('SELECT nama FROM kelas WHERE nama = ?', nama).nama : '';
+}
+route('GET', /^\/api\/staf\/kelas$/, 'staf', async () => semuaKelas());
+route('GET', /^\/api\/admin\/kelas$/, 'admin', async () => {
+  const ujian = all('SELECT id, judul, mapel, kelas, aktif, jadwal_mulai, jadwal_selesai FROM ujian ORDER BY dibuat DESC');
+  return {
+    kelas: semuaKelas().map((k) => ({ ...k,
+      ujian: ujian.filter((u) => daftarKelasUjian(u).some((x) => x.toLowerCase() === k.nama.toLowerCase()))
+        .map((u) => ({ id: u.id, judul: u.judul, mapel: u.mapel, terbuka: ujianTerbuka(u) })) })),
+    ujian_semua_kelas: ujian.filter((u) => !daftarKelasUjian(u).length).map((u) => ({ id: u.id, judul: u.judul })),
+    siswa_tanpa_kelas: get("SELECT COUNT(*) n FROM siswa WHERE kelas = ''").n,
+  };
+});
+route('POST', /^\/api\/admin\/kelas$/, 'admin', async (ctx) => {
+  const b = await ctx.body();
+  const nama = teks(b.nama, 40), tingkat = teks(b.tingkat, 20), wali = teks(b.wali, 120);
+  if (!nama) fail(400, 'Nama kelas wajib diisi');
+  if (nama.includes(',')) fail(400, 'Nama kelas tidak boleh memakai koma');
+  const dup = get('SELECT id FROM kelas WHERE nama = ?', nama);
+  if (!b.id) {
+    if (dup) fail(400, `Kelas ${nama} sudah ada`);
+    run('INSERT INTO kelas (nama, tingkat, wali) VALUES (?, ?, ?)', nama, tingkat, wali);
+    catat(ctx, `Menambah kelas ${nama}`);
+    return { ok: true };
+  }
+  const k = get('SELECT * FROM kelas WHERE id = ?', num(b.id)) || fail(404, 'Kelas tidak ditemukan');
+  if (dup && dup.id !== k.id) fail(400, `Kelas ${nama} sudah ada`);
+  tx(() => {
+    run('UPDATE kelas SET nama = ?, tingkat = ?, wali = ? WHERE id = ?', nama, tingkat, wali, k.id);
+    if (k.nama !== nama) { // ganti nama: ikut ubah siswa dan daftar kelas di ujian
+      run('UPDATE siswa SET kelas = ? WHERE kelas = ? COLLATE NOCASE', nama, k.nama);
+      for (const u of all("SELECT id, kelas FROM ujian WHERE kelas <> ''")) {
+        const lama = daftarKelasUjian(u), baru = lama.map((x) => x.toLowerCase() === k.nama.toLowerCase() ? nama : x);
+        if (baru.join(',') !== lama.join(',')) run('UPDATE ujian SET kelas = ? WHERE id = ?', baru.join(', '), u.id);
+      }
+    }
+  });
+  catat(ctx, k.nama !== nama ? `Mengganti nama kelas ${k.nama} menjadi ${nama}` : `Mengubah data kelas ${nama}`);
+  return { ok: true };
+});
+route('POST', /^\/api\/admin\/kelas\/(\d+)\/pindah$/, 'admin', async (ctx) => {
+  const k = get('SELECT * FROM kelas WHERE id = ?', num(ctx.m[1])) || fail(404, 'Kelas tidak ditemukan');
+  const { ke } = await ctx.body();
+  const tujuan = get('SELECT nama FROM kelas WHERE id = ?', num(ke)) || fail(400, 'Pilih kelas tujuan');
+  if (tujuan.nama === k.nama) fail(400, 'Kelas tujuan sama dengan kelas asal');
+  const n = run('UPDATE siswa SET kelas = ? WHERE kelas = ? COLLATE NOCASE', tujuan.nama, k.nama).changes;
+  catat(ctx, `Memindahkan ${n} siswa dari kelas ${k.nama} ke ${tujuan.nama}`);
+  return { ok: true, jumlah: Number(n) };
+});
+route('DELETE', /^\/api\/admin\/kelas\/(\d+)$/, 'admin', async (ctx) => {
+  const k = get('SELECT * FROM kelas WHERE id = ?', num(ctx.m[1])) || fail(404, 'Kelas tidak ditemukan');
+  const n = get('SELECT COUNT(*) n FROM siswa WHERE kelas = ? COLLATE NOCASE', k.nama).n;
+  if (n) fail(400, `Kelas ${k.nama} masih berisi ${n} siswa. Pindahkan siswanya dulu.`);
+  tx(() => {
+    run('DELETE FROM kelas WHERE id = ?', k.id);
+    for (const u of all("SELECT id, kelas FROM ujian WHERE kelas <> ''")) {
+      const lama = daftarKelasUjian(u), baru = lama.filter((x) => x.toLowerCase() !== k.nama.toLowerCase());
+      if (baru.length !== lama.length) run('UPDATE ujian SET kelas = ? WHERE id = ?', baru.join(', '), u.id);
+    }
+  });
+  catat(ctx, `Menghapus kelas ${k.nama}`);
+  return { ok: true };
+});
 
 // --- admin: identitas sekolah
 route('GET', /^\/api\/admin\/identitas$/, 'admin', async () => identitas());
@@ -862,8 +952,10 @@ route('GET', /^\/api\/admin\/siswa$/, 'admin', async () =>
   all('SELECT id, nis, nama, kelas, pass FROM siswa ORDER BY kelas, nama'));
 route('POST', /^\/api\/admin\/siswa$/, 'admin', async (ctx) => {
   const b = await ctx.body();
-  const nis = teks(b.nis, 40), nama = teks(b.nama, 120), kelas = teks(b.kelas, 40), pass = teks(b.pass, 60) || acakKata();
+  const nis = teks(b.nis, 40), nama = teks(b.nama, 120), pass = teks(b.pass, 60) || acakKata();
   if (!nis || !nama) fail(400, 'NIS dan nama wajib diisi');
+  if (String(b.kelas || '').includes(',')) fail(400, 'Nama kelas tidak boleh memakai koma');
+  const kelas = pastikanKelas(b.kelas);
   const dup = get('SELECT id FROM siswa WHERE nis = ?', nis);
   if (b.id) {
     if (dup && dup.id !== num(b.id)) fail(400, 'NIS sudah dipakai siswa lain');
@@ -895,8 +987,10 @@ route('POST', /^\/api\/admin\/siswa\/import$/, 'admin', async (ctx) => {
   let tambah = 0, ubah = 0; const gagal = [];
   tx(() => {
     rows.forEach((r, i) => {
-      const [nis, nama, kelas = '', pass = ''] = r;
+      const [nis, nama, kelasMentah = '', pass = ''] = r;
       if (!nis || !nama) { gagal.push(`Baris ${i + 1}: NIS/nama kosong`); return; }
+      if (kelasMentah.includes(',')) { gagal.push(`Baris ${i + 1}: nama kelas memakai koma`); return; }
+      const kelas = pastikanKelas(kelasMentah);
       const ada = get('SELECT id, pass FROM siswa WHERE nis = ?', nis);
       if (ada) { run('UPDATE siswa SET nama = ?, kelas = ?, pass = ? WHERE id = ?', nama, kelas, pass || ada.pass, ada.id); ubah++; }
       else { run('INSERT INTO siswa (nis, nama, kelas, pass) VALUES (?, ?, ?, ?)', nis, nama, kelas, pass || acakKata()); tambah++; }
@@ -955,7 +1049,9 @@ route('POST', /^\/api\/staf\/ujian$/, 'kelola', async (ctx) => {
   // Batas keluar tab: 0 = hanya dicatat; 1–20 = setelah sekian kali, ujian siswa dikunci atau dikumpulkan.
   const batasKeluar = Math.max(0, Math.min(20, parseInt(b.batas_keluar, 10) || 0));
   const aksiKeluar = b.aksi_keluar === 'kumpul' ? 'kumpul' : 'kunci';
-  const v = [judul, teks(b.mapel), teks(b.kelas), durasi, token, bool(b.aktif), bool(b.acak_soal), bool(b.acak_opsi), bool(b.tampil_nilai),
+  const kelasUjian = String(b.kelas || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) =>
+    (get('SELECT nama FROM kelas WHERE nama = ?', x) || fail(400, `Kelas ${x} belum ada di Data Kelas`)).nama);
+  const v = [judul, teks(b.mapel), [...new Set(kelasUjian)].join(', '), durasi, token, bool(b.aktif), bool(b.acak_soal), bool(b.acak_opsi), bool(b.tampil_nilai),
     sebMode, sebPass, sebKeluar, sebConfigKey, jm, js, batasKeluar, aksiKeluar];
   const ketJadwal = jm ? `jadwal ${waktuID(jm)} s.d. ${waktuID(js)}` : 'tanpa jadwal';
   if (b.id) {
@@ -998,8 +1094,8 @@ route('POST', /^\/api\/staf\/ujian\/(\d+)\/salin$/, 'kelola', async (ctx) => {
       u.judul + ' (salinan)', u.mapel, u.kelas, u.durasi, acakKata(6), u.acak_soal, u.acak_opsi, u.tampil_nilai, ctx.user.role === 'admin' ? u.pembuat_id : ctx.user.id, Date.now(),
       u.seb_mode, u.seb_pass, u.seb_keluar, '', acakKata(10).toLowerCase(), u.batas_keluar, u.aksi_keluar);
     const baru = Number(r.lastInsertRowid);
-    run(`INSERT INTO soal (ujian_id, urutan, pertanyaan, gambar, a, b, c, d, e, kunci, tipe, poin, pedoman)
-         SELECT ?, urutan, pertanyaan, gambar, a, b, c, d, e, kunci, tipe, poin, pedoman FROM soal WHERE ujian_id = ?`, baru, u.id);
+    run(`INSERT INTO soal (ujian_id, urutan, pertanyaan, gambar, a, b, c, d, e, kunci, kunci_alt, bonus, tipe, poin, pedoman)
+         SELECT ?, urutan, pertanyaan, gambar, a, b, c, d, e, kunci, kunci_alt, bonus, tipe, poin, pedoman FROM soal WHERE ujian_id = ?`, baru, u.id);
     return baru;
   });
   catat(ctx, `Menyalin ujian "${u.judul}"`);
@@ -1066,6 +1162,36 @@ route('DELETE', /^\/api\/staf\/soal\/(\d+)$/, 'kelola', async (ctx) => {
   run('DELETE FROM soal WHERE id = ?', s.id);
   return { ok: true };
 });
+// Koreksi pilihan ganda setelah ujian: ganti kunci, terima jawaban lain sebagai benar, atau jadikan soal bonus.
+// Nilai semua siswa yang sudah selesai langsung dihitung ulang.
+route('POST', /^\/api\/staf\/soal\/(\d+)\/koreksi-pg$/, 'kelola', async (ctx) => {
+  const s = get('SELECT * FROM soal WHERE id = ?', num(ctx.m[1])) || fail(404, 'Soal tidak ditemukan');
+  const u = aksesUjian(ctx, s.ujian_id, 'kelola');
+  if (s.tipe !== 'pg') fail(400, 'Hanya untuk soal pilihan ganda');
+  const b = await ctx.body();
+  const kunci = String(b.kunci || '').toUpperCase();
+  if (!OPSI.includes(kunci) || !s[kunci.toLowerCase()]) fail(400, 'Pilih kunci jawaban dari opsi yang terisi');
+  const alt = [...new Set(String(b.kunci_alt || '').toUpperCase().split(''))]
+    .filter((x) => OPSI.includes(x) && x !== kunci && s[x.toLowerCase()]).sort().join('');
+  const bonus = b.bonus ? 1 : 0;
+  const no = get('SELECT COUNT(*) n FROM soal WHERE ujian_id = ? AND (urutan < ? OR (urutan = ? AND id <= ?))', u.id, s.urutan, s.urutan, s.id).n;
+  const lamaNilai = new Map(all('SELECT id, nilai FROM peserta WHERE ujian_id = ? AND selesai IS NOT NULL', u.id).map((p) => [p.id, p.nilai]));
+  let berubah = 0;
+  tx(() => {
+    run('UPDATE soal SET kunci = ?, kunci_alt = ?, bonus = ? WHERE id = ?', kunci, alt, bonus, s.id);
+    for (const p of all('SELECT * FROM peserta WHERE ujian_id = ? AND selesai IS NOT NULL', u.id)) {
+      const h = hitungNilai(p);
+      if (h.nilai !== lamaNilai.get(p.id)) berubah++;
+      run('UPDATE peserta SET benar = ?, nilai = ? WHERE id = ?', h.benar, h.nilai, p.id);
+    }
+  });
+  const ket = [];
+  if (s.kunci !== kunci) ket.push(`kunci ${s.kunci} → ${kunci}`);
+  if ((s.kunci_alt || '') !== alt) ket.push(alt ? `jawaban ${alt.split('').join(', ')} juga benar` : 'tanpa jawaban tambahan');
+  if (!!s.bonus !== !!bonus) ket.push(bonus ? 'dijadikan soal bonus' : 'bukan soal bonus lagi');
+  if (ket.length) catat(ctx, `Koreksi PG soal no. ${no} pada "${u.judul}": ${ket.join(', ')}; nilai ${berubah} siswa berubah`);
+  return { ok: true, berubah };
+});
 route('POST', /^\/api\/staf\/ujian\/(\d+)\/soal\/import$/, 'kelola', async (ctx) => {
   const u = aksesUjian(ctx, ctx.m[1], 'kelola');
   const { csv } = await ctx.body();
@@ -1094,7 +1220,7 @@ function dataPeserta(ujianId) {
   const rows = all(`
     SELECT p.*, s.nis, s.nama, s.kelas FROM peserta p JOIN siswa s ON s.id = p.siswa_id
     WHERE p.ujian_id = ? ORDER BY s.kelas, s.nama`, ujianId);
-  const soalUrut = all('SELECT id, tipe, kunci, poin FROM soal WHERE ujian_id = ? ORDER BY urutan, id', ujianId);
+  const soalUrut = all('SELECT id, tipe, kunci, kunci_alt, bonus, poin FROM soal WHERE ujian_id = ? ORDER BY urutan, id', ujianId);
   const jmlSoal = soalUrut.length;
   // Peta per soal (urutan asli): b benar, p sebagian, s salah, k kosong, e essay belum dikoreksi,
   // j sudah dijawab (saat masih mengerjakan, benar/salah belum ditampilkan).
@@ -1108,7 +1234,7 @@ function dataPeserta(ujianId) {
         const k = Number(skor[s.id]) || 0, poin = poinSoal(s);
         return k >= poin ? 'b' : k > 0 ? 'p' : isi ? 's' : 'k';
       }
-      return !isi ? 'k' : isi === s.kunci ? 'b' : 's';
+      return benarPG(s, isi) ? 'b' : !isi ? 'k' : 's';
     }).join('');
   };
   return rows.map((r) => {
@@ -1184,7 +1310,7 @@ route('GET', /^\/api\/staf\/ujian\/(\d+)\/export$/, 'staf', async (ctx) => {
 });
 route('GET', /^\/api\/staf\/ujian\/(\d+)\/analisis$/, 'kelola', async (ctx) => {
   const u = aksesUjian(ctx, ctx.m[1], 'kelola');
-  const soal = all('SELECT id, pertanyaan, kunci, tipe, poin FROM soal WHERE ujian_id = ? ORDER BY urutan, id', u.id);
+  const soal = all('SELECT id, pertanyaan, kunci, kunci_alt, bonus, tipe, poin, a, b, c, d, e FROM soal WHERE ujian_id = ? ORDER BY urutan, id', u.id);
   const rows = all('SELECT jawaban, skor FROM peserta WHERE ujian_id = ? AND selesai IS NOT NULL', u.id);
   const selesai = rows.map((p) => JSON.parse(p.jawaban));
   const skorList = rows.map((p) => JSON.parse(p.skor || '{}'));
@@ -1205,8 +1331,10 @@ route('GET', /^\/api\/staf\/ujian\/(\d+)\/analisis$/, 'kelola', async (ctx) => {
       }
       const pilihan = { A: 0, B: 0, C: 0, D: 0, E: 0, kosong: 0 };
       for (const j of selesai) { const x = j[s.id]; if (x && x in pilihan) pilihan[x]++; else pilihan.kosong++; }
-      return { no: i + 1, tipe: 'pg', pertanyaan: s.pertanyaan.slice(0, 120), kunci: s.kunci, poin: poinSoal(s), pilihan,
-        persen_benar: selesai.length ? Math.round((pilihan[s.kunci] / selesai.length) * 100) : null };
+      const nBenar = selesai.filter((j) => benarPG(s, j[s.id])).length;
+      return { no: i + 1, id: s.id, tipe: 'pg', pertanyaan: s.pertanyaan.slice(0, 120), kunci: s.kunci, kunci_alt: s.kunci_alt, bonus: s.bonus,
+        opsi: Object.fromEntries(OPSI.map((x) => [x, String(s[x.toLowerCase()] || '').slice(0, 160)])), poin: poinSoal(s), pilihan,
+        persen_benar: selesai.length ? Math.round((nBenar / selesai.length) * 100) : null };
     }),
   };
 });

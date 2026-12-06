@@ -1,4 +1,4 @@
-# CBT Sekolah v2.6.1 — Panduan Pemakaian
+# CBT Sekolah v2.6.2 — Panduan Pemakaian
 
 Aplikasi ujian online (Computer Based Test) yang servernya berjalan di **satu PC server di sekolah**.
 Siswa mengerjakan lewat browser (Chrome/Edge/HP Android) yang tersambung ke **WiFi/LAN sekolah yang sama**.
@@ -14,7 +14,8 @@ Siswa mengerjakan lewat browser (Chrome/Edge/HP Android) yang tersambung ke **Wi
    - **"Windows protected your PC"** (SmartScreen) → klik **More info → Run anyway**. Muncul karena aplikasi belum ditandatangani digital.
    - **Windows Firewall** → centang **Private networks** → **Allow access**. Tanpa ini perangkat siswa tidak bisa terhubung.
 3. Jendela hitam menampilkan alamat server, misalnya `http://192.168.1.10:8080`. Browser otomatis membuka panel guru.
-4. Login pertama: **admin / admin123** → segera ganti di menu **Akun Saya**.
+4. Login pertama: **admin / admin123** → segera ganti lewat menu akun (nama Anda di pojok kiri bawah → **Akun saya & password**).
+   Di menu yang sama ada tombol **Keluar**. Klik **logo sekolah** di pojok kiri atas untuk mengecilkan/membesarkan menu samping.
 
 > ⚠️ Jangan tutup jendela hitam selama ujian. Atur PC server agar **tidak sleep** (Settings → System → Power → Sleep: Never).
 
@@ -53,10 +54,14 @@ Admin membuat akun di menu **Pengguna**. Admin juga bisa memindahkan kepemilikan
 2. **Pengguna** — buat akun untuk guru dan pengawas.
 3. **Data Siswa** — tambah manual atau **Impor CSV/Excel** (kolom `nis ; nama ; kelas ; password`, password boleh kosong).
    Lalu **Cetak kartu login** (bisa per kelas).
+4. **Data Kelas** — daftar kelas beserta tingkat, wali kelas, jumlah siswa, dan ujian yang terhubung.
+   Kelas lama otomatis diambil dari data siswa. Kelas yang belum ada dibuat otomatis saat impor siswa.
+   Ganti nama kelas → nama di data siswa dan ujian ikut berubah. **Pindahkan siswa** memindahkan
+   seluruh isi kelas (misalnya saat naik kelas). Kelas hanya bisa dihapus bila sudah kosong.
 
 ## 4. Membuat ujian (Guru)
 
-- **Ujian & Soal → + Buat ujian**: judul, mapel, kelas (pilih dari daftar, pisahkan koma; kosong = semua), durasi, token,
+- **Ujian & Soal → + Buat ujian**: judul, mapel, kelas (centang kelas dari Data Kelas; **Semua kelas** = semua siswa boleh ikut), durasi, token,
   acak soal/opsi, tampilkan nilai ke siswa.
 - **Soal pilihan ganda A–E** atau **Essay**: tambah satu per satu (bisa **pakai gambar**, otomatis diperkecil agar ringan).
   Setiap soal punya **poin** sendiri (bawaan 1). Untuk essay bisa diisi **pedoman jawaban** yang hanya dilihat guru.
@@ -88,16 +93,22 @@ Admin membuat akun di menu **Pengguna**. Admin juga bisa memindahkan kepemilikan
    Di layar siswa, nomor soal tampil sebagai kotak seperti ANBK (biru = dijawab, kuning = ragu-ragu), dan siswa bisa memperbesar huruf soal dengan tombol A+.
 5. Tab **Cetak Dokumen**: **Daftar hadir** dan **Berita acara** (per kelas, dengan kop sekolah).
 6. **Beranda** menampilkan **Ujian hari ini**: ujian yang berlangsung dan terjadwal, jumlah siswa yang mengerjakan, token,
-   essay yang menunggu koreksi, dan ujian 7 hari ke depan.
+   essay yang menunggu koreksi, dan ujian 7 hari ke depan. Di atasnya ada ringkasan angka dan tombol **aksi cepat**
+   (Buat ujian, Tambah siswa, Cetak kartu login, Backup data; isinya menyesuaikan peran).
+   Menu **Ujian** diberi titik hijau saat ada ujian berlangsung dan angka jumlah essay yang menunggu koreksi.
 7. Panel guru bisa dipakai dari HP: menu ada di bawah layar (Beranda, Ujian, Siswa, **Lainnya**), dan di tab Pantau
-   setiap siswa tampil sebagai kartu dengan tombol **+ Waktu** dan **Hentikan**.
+   setiap siswa tampil sebagai kartu dengan tombol **Waktu** (tambah waktu) dan **Hentikan**.
 
 Perlindungan untuk siswa: jawaban tersimpan setiap klik (otomatis mencoba lagi jika WiFi putus), bisa login ulang
 dan melanjutkan jika HP/browser mati, dikumpulkan otomatis saat waktu habis, satu akun hanya aktif di satu perangkat.
 
 ## 6. Setelah ujian (Guru)
 
-- **Koreksi Essay** — pilih nomor soal, lalu untuk tiap siswa tekan **Benar** (poin penuh), **Salah** (0),
+- **Koreksi → Pilihan ganda** — tabel tiap soal: kunci, % benar, dan jumlah siswa per pilihan
+  (soal dengan benar di bawah 30% ditandai). Tekan **Koreksi** untuk mengganti kunci, menambah pilihan
+  lain yang **juga benar**, atau menjadikan soal **bonus** (semua siswa dapat poin). Nilai semua siswa
+  langsung dihitung ulang dan perubahan tercatat di Riwayat Aktivitas.
+- **Koreksi → Essay** — pilih nomor soal, lalu untuk tiap siswa tekan **Benar** (poin penuh), **Salah** (0),
   atau ketik skor sendiri untuk jawaban yang sebagian benar. Tersimpan langsung, tidak perlu tombol simpan.
   Essay yang tidak dijawab otomatis 0. **Siswa baru melihat nilainya setelah semua essay-nya dikoreksi**;
   di tab Pantau tertulis berapa essay yang belum dikoreksi.
