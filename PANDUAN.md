@@ -1,32 +1,72 @@
-# CBT Sekolah v2.6.2 — Panduan Pemakaian
+# CBT Sekolah v2.7.0 — Panduan Pemakaian
 
 Aplikasi ujian online (Computer Based Test) yang servernya berjalan di **satu PC server di sekolah**.
 Siswa mengerjakan lewat browser (Chrome/Edge/HP Android) yang tersambung ke **WiFi/LAN sekolah yang sama**.
-**Tidak butuh internet**, tidak perlu instal Node.js atau database — cukup satu file `CBT-Sekolah.exe`.
+**Tidak butuh internet**, tidak perlu instal Node.js atau database. Pasang dengan `CBT-Sekolah-Setup.exe` (disarankan) atau jalankan langsung `CBT-Sekolah.exe`.
 
 ---
 
 ## 1. Memasang di PC server
 
-1. Buat folder permanen, misalnya `D:\CBT\`, lalu salin `CBT-Sekolah.exe` ke sana.
-   (Jangan di folder Downloads/Desktop — data disimpan di samping file exe.)
-2. Klik dua kali `CBT-Sekolah.exe`.
-   - **"Windows protected your PC"** (SmartScreen) → klik **More info → Run anyway**. Muncul karena aplikasi belum ditandatangani digital.
-   - **Windows Firewall** → centang **Private networks** → **Allow access**. Tanpa ini perangkat siswa tidak bisa terhubung.
-3. Jendela hitam menampilkan alamat server, misalnya `http://192.168.1.10:8080`. Browser otomatis membuka panel guru.
+Ada dua cara. **Cara A (installer) disarankan untuk PC server tetap**: server menyala sendiri setiap kali PC dihidupkan,
+tanpa jendela hitam yang bisa tertutup tidak sengaja, dan dinyalakan lagi otomatis bila berhenti.
+
+### Cara A — Installer (disarankan)
+
+1. Unduh `CBT-Sekolah-Setup.exe` dari halaman Releases, lalu klik dua kali.
+   - **"Windows protected your PC"** (SmartScreen) → **More info → Run anyway**. Muncul karena aplikasi belum ditandatangani digital.
+   - Jendela izin admin (UAC) → **Yes**. Installer perlu hak admin untuk memasang layanan dan membuka firewall.
+2. Ikuti langkahnya:
+   - **Port server**: biarkan `8080`, kecuali PC ini juga menjalankan aplikasi lain (misalnya e-Rapor). Pilih port yang berbeda dari aplikasi itu, misalnya `8099`.
+   - **Data dari CBT versi portable**: pilih *Sudah* bila sebelumnya memakai `CBT-Sekolah.exe` tanpa installer, lalu tunjuk foldernya
+     (folder yang berisi folder `data`). Data disalin; folder lama tidak diubah. CBT portable ditutup saat penyalinan, jadi jangan lakukan saat ujian.
+3. Selesai. Buka **Panel Guru CBT Sekolah** dari desktop atau Start Menu.
 4. Login pertama: **admin / admin123** → segera ganti lewat menu akun (nama Anda di pojok kiri bawah → **Akun saya & password**).
    Di menu yang sama ada tombol **Keluar**. Klik **logo sekolah** di pojok kiri atas untuk mengecilkan/membesarkan menu samping.
 
-> ⚠️ Jangan tutup jendela hitam selama ujian. Atur PC server agar **tidak sleep** (Settings → System → Power → Sleep: Never).
+Yang dipasang installer:
+
+| Bagian | Lokasi / keterangan |
+|---|---|
+| Aplikasi | `C:\Program Files\CBT Sekolah` |
+| Data (database, gambar soal, backup, catatan server) | `C:\ProgramData\CBT Sekolah\data`; shortcut **Folder Data CBT** di Start Menu |
+| Server | Tugas Windows bernama **CBT Sekolah** (Task Scheduler, akun SYSTEM). Menyala saat PC hidup, sebelum ada yang login, dan diperiksa tiap 2 menit: bila mati, dinyalakan lagi. |
+| Firewall | Aturan masuk **CBT Sekolah** untuk semua profil jaringan |
+
+- **Memperbarui**: lewat menu **Pembaruan Aplikasi** di panel (lihat 8a), atau jalankan `CBT-Sekolah-Setup.exe` versi baru.
+  Port dan data lama dipakai lagi.
+- **Menghapus**: Settings → Apps → **CBT Sekolah** → Uninstall. Data **tidak** ikut terhapus; bila dipasang lagi, data itu langsung dipakai.
+- **Catatan server** (bila ada masalah): `C:\ProgramData\CBT Sekolah\data\server.log`.
+- **Menyalakan ulang server** tanpa restart PC: buka PowerShell sebagai administrator, lalu
+  `powershell -ExecutionPolicy Bypass -File "C:\Program Files\CBT Sekolah\layanan.ps1" -Aksi mulai-ulang`
+  (aksi lain: `henti`, `mulai`, `reset-admin`). Atau buka **Task Scheduler** → *CBT Sekolah* → **End**, lalu **Run**.
+- **Mengganti port**: jalankan ulang `CBT-Sekolah-Setup.exe` dan isi port baru.
+
+### Cara B — Tanpa installer (portable)
+
+Cocok untuk mencoba, atau bila PC tidak boleh dipasangi aplikasi.
+
+1. Buat folder permanen, misalnya `D:\CBT\`, lalu salin `CBT-Sekolah.exe` ke sana.
+   (Jangan di folder Downloads/Desktop — data disimpan di folder `data` di samping file exe.)
+2. Klik dua kali `CBT-Sekolah.exe`.
+   - SmartScreen → **More info → Run anyway**.
+   - **Windows Firewall** → centang **Private networks** → **Allow access**. Tanpa ini perangkat siswa tidak bisa terhubung.
+3. Jendela hitam menampilkan alamat server, misalnya `http://192.168.1.10:8080`. Browser otomatis membuka panel guru.
+4. Login pertama sama seperti Cara A.
+
+> ⚠️ Cara B: jangan tutup jendela hitam selama ujian. Supaya menyala sendiri saat PC hidup: tekan `Win + R`, ketik `shell:startup`,
+> Enter → buat **shortcut** `CBT-Sekolah.exe` di folder itu (port lain: tambahkan di *Target*, misalnya `D:\CBT\CBT-Sekolah.exe 8081`).
+> Shortcut ini baru jalan setelah ada yang login ke Windows. Pindah ke Cara A kapan saja: installer bisa menyalin datanya.
+
+### Berlaku untuk kedua cara
+
+- Atur PC server agar **tidak sleep** (Settings → System → Power → Sleep: Never).
+- Pasang **UPS** bila listrik sering padam, dan di BIOS aktifkan *Restore on AC power loss* supaya PC menyala sendiri setelah listrik kembali.
 
 ### Supaya alamat server tidak berubah-ubah
 Alamat seperti `192.168.1.10` diberikan router dan bisa berganti setelah PC dinyalakan ulang.
 Minta admin jaringan memberi **IP tetap (DHCP reservation)** untuk PC server, atau atur IP statis di
 *Settings → Network → Wi-Fi/Ethernet → Edit IP assignment → Manual*.
-
-### Jalan otomatis saat PC server dinyalakan (opsional)
-Tekan `Win + R`, ketik `shell:startup`, Enter → buat **shortcut** `CBT-Sekolah.exe` di folder itu.
-Untuk mengganti port, tambahkan di *Target* shortcut: `D:\CBT\CBT-Sekolah.exe 8081`.
 
 ---
 
@@ -135,18 +175,27 @@ Unduh dari situs resminya, safeexambrowser.org.
 | **Wajib, dan pengaturan SEB dicek** (disarankan) | Hanya SEB yang membuka ujian lewat file .seb dari server ini yang diterima. Browser yang menyamar sebagai SEB ditolak. |
 | Wajib, cukup terdeteksi SEB | Cadangan bila cara pertama bermasalah di versi SEB tertentu. Lebih longgar. |
 
+- **Password masuk SEB** (opsional): bila diisi, file .seb dikunci dengan password ini. SEB meminta password setiap kali
+  dibuka, baik lewat tombol *Buka di Safe Exam Browser* maupun dobel klik file .seb. Pengawas yang mengetiknya,
+  jadi siswa yang keluar dari SEB **tidak bisa masuk lagi sendiri**. Kosongkan bila tidak perlu.
 - **Password keluar SEB**: dipegang pengawas untuk menutup SEB sebelum waktunya. Kosongkan agar dibuat otomatis (6 angka).
-  Password tampil di halaman ujian untuk guru dan pengawas.
+- Kedua password tampil di halaman ujian untuk guru dan pengawas. Jangan dibacakan atau ditampilkan di layar proyektor.
+  File .seb yang sudah disalin ke komputer siswa tetap memakai password masuk lama. Setelah mengganti password, unduh dan salin ulang.
 - **Siswa bisa keluar dari SEB sendiri setelah mengumpulkan**: muncul tombol *Selesai, tutup Safe Exam Browser*
   di halaman hasil. Menekannya juga otomatis logout. Bila dimatikan, SEB hanya bisa ditutup dengan password.
 
-**Cara siswa masuk ke ujian SEB** (pilih salah satu):
-1. Siswa login di browser biasa → di kartu ujian ada tombol **Buka di Safe Exam Browser** → SEB terbuka di halaman login
-   → login lagi → masukkan token → Mulai.
-2. Guru menekan **Unduh .seb** di halaman ujian, salin file ke komputer siswa (flashdisk/folder bersama),
-   siswa dobel klik file itu.
+**Cara membuka SEB** (diatur per ujian di pilihan *Cara membuka SEB*):
+
+| Pilihan | Alurnya |
+|---|---|
+| **Siswa bisa membuka sendiri dari akunnya** | Siswa login di browser biasa → di kartu ujian ada tombol **Buka di Safe Exam Browser** → SEB terbuka di halaman login → login lagi → masukkan token → Mulai. File .seb dari guru juga tetap bisa dipakai. |
+| **Hanya dari file .seb yang disiapkan guru/pengawas** | Siswa **tidak** mendapat tombol SEB di akunnya, hanya tulisan *tunggu arahan pengawas*. Guru menekan **Unduh .seb** di halaman ujian, menyalin file ke komputer siswa (flashdisk/folder bersama), lalu pengawas dobel klik file itu dan mengetik password masuk. |
+
+Saran untuk ujian di lab: pilih **hanya dari file guru** dan isi **password masuk SEB**, sehingga hanya pengawas yang bisa
+membuka SEB. Saat beralih ke pilihan ini, tautan SEB yang pernah diterima siswa otomatis tidak berlaku lagi.
 
 Bila siswa mencoba mengerjakan di browser biasa, ujian tidak bisa dimulai dan muncul pesan untuk membuka SEB.
+Safe Exam Browser hanya tersedia untuk Windows, macOS, dan iPad/iPhone. Tidak ada SEB untuk HP Android.
 
 > Uji dulu di satu komputer lab sebelum ujian sungguhan. Bila SEB terbuka tetapi muncul pesan
 > "pengaturannya bukan untuk ujian ini", pastikan file .seb diunduh dari alamat server yang dipakai siswa
@@ -253,10 +302,14 @@ PC server butuh internet hanya saat memeriksa dan mengunduh; ujian tetap berjala
 
 - Server memeriksa sendiri saat dinyalakan dan tiap 6 jam. Jika ada versi baru, Beranda admin menampilkan pemberitahuan.
 - Tekan **Pasang vX.Y.Z**. Urutannya: exe baru diunduh, dicocokkan dengan kode SHA-256 dari rilis, data dibackup
-  (`sebelum-update_….db` di menu Backup), exe lama diganti, lalu server menyala ulang sendiri di jendela baru. Halaman panel tersambung kembali otomatis.
+  (`sebelum-update_….db` di menu Backup), exe lama diganti, lalu server menyala ulang sendiri (versi portable: di jendela baru;
+  versi installer: di latar belakang). Halaman panel tersambung kembali otomatis.
 - Pembaruan **ditolak selama ada siswa yang sedang mengerjakan ujian**. Pasang di luar jam ujian.
 - Jika unduhan rusak atau internet putus, pembaruan dibatalkan dan aplikasi lama tetap dipakai.
-- Pembaruan manual tetap bisa: unduh `CBT-Sekolah.exe` dari halaman Releases, tutup server, ganti file exe lama (folder `data` tetap).
+- Pembaruan manual tetap bisa. Versi installer: jalankan `CBT-Sekolah-Setup.exe` terbaru. Versi portable: unduh `CBT-Sekolah.exe`,
+  tutup server, ganti file exe lama (folder `data` tetap).
+- Versi installer yang diperbarui dari panel tetap tercatat dengan nomor versi lama di Settings → Apps. Itu tidak masalah;
+  nomor versi yang benar tampil di panel.
 
 ---
 
@@ -267,10 +320,11 @@ PC server butuh internet hanya saat memeriksa dan mengunduh; ujian tetap berjala
 | Siswa tidak bisa membuka alamat | Pastikan satu jaringan; izinkan di Firewall (Control Panel → Windows Defender Firewall → Allow an app → CBT-Sekolah → Private). Profil jaringan WiFi harus *Private*. |
 | Muncul beberapa alamat | Pakai yang tampil besar di Beranda (Wi-Fi/Ethernet). Alamat VPN/virtual disembunyikan di bawahnya. |
 | WiFi memblokir antar-perangkat ("client isolation") | Minta admin jaringan mematikannya, atau pakai access point khusus ujian. |
-| "Port sudah dipakai" | Jalankan `CBT-Sekolah.exe 8081`. |
+| "Port sudah dipakai" | Portable: jalankan `CBT-Sekolah.exe 8081`. Installer: jalankan ulang `CBT-Sekolah-Setup.exe` dan isi port lain. |
+| Versi installer: panel tidak terbuka | Tunggu 2 menit (server dinyalakan lagi otomatis). Bila tetap tidak bisa, lihat `C:\ProgramData\CBT Sekolah\data\server.log`. |
 | "Terlalu banyak percobaan salah" | Pengaman login; tunggu 1 menit. |
 | Siswa lupa password | Lihat/ubah di **Data Siswa**. Guru lupa password → admin reset di **Pengguna**. |
-| Admin lupa password | Tutup server, buka Command Prompt di folder exe: `CBT-Sekolah.exe --reset-admin` → login `admin / admin123`. Data lain aman. |
+| Admin lupa password | Portable: tutup server, buka Command Prompt di folder exe: `CBT-Sekolah.exe --reset-admin` → login `admin / admin123`. Installer: PowerShell sebagai administrator → `powershell -ExecutionPolicy Bypass -File "C:\Program Files\CBT Sekolah\layanan.ps1" -Aksi reset-admin`. Data lain aman. |
 
 **Kapasitas:** satu PC biasa sanggup melayani ratusan siswa sekaligus; batasnya biasanya di kekuatan WiFi/access point.
 
@@ -283,13 +337,17 @@ PC server butuh internet hanya saat memeriksa dan mengunduh; ujian tetap berjala
 - `server.js` — Node.js tanpa dependensi (http + SQLite bawaan `node:sqlite`). `public/` — halaman web (HTML/CSS/JS biasa).
 - Jalankan tanpa build: `node server.js [port]` (Node.js ≥ 22.5). Data di `./data`.
 - Buat exe: `npm install` lalu `npm run build` → `dist/CBT-Sekolah.exe` (Node Single Executable Application).
+- Buat installer (perlu [Inno Setup 6](https://jrsoftware.org/isinfo.php)): `ISCC.exe /DVersi=2.7.0 installer\cbt-sekolah.iss` → `dist/CBT-Sekolah-Setup.exe`.
+  Opsi baris perintah installer: `/PORT=8099`, `/PORTABLE="D:\CBT"`, dan opsi Inno biasa seperti `/VERYSILENT`.
+- Opsi exe: `[port]`, `--no-browser`, `--data <folder>` (lokasi data), `--layanan` (tanpa jendela, catatan ke `server.log`).
 
 ### Menerbitkan versi baru (agar sekolah bisa memperbarui dari panel)
 
 1. Ubah `const VERSI` di `server.js` (dan `version` di `package.json`), misalnya `2.7.0`. Commit dan push.
 2. Buat tag dengan nomor yang sama lalu push:  `git tag v2.7.0`  →  `git push origin v2.7.0`
 3. GitHub Actions (`.github/workflows/rilis.yml`) membuat exe di Windows, menghitung SHA-256, dan menerbitkan rilis
-   berisi `CBT-Sekolah.exe`, `CBT-Sekolah.exe.sha256`, dan `PANDUAN.md`. Jika tag tidak sama dengan `VERSI`, rilis dibatalkan.
+   berisi `CBT-Sekolah.exe`, `CBT-Sekolah.exe.sha256`, `PANDUAN.md`, serta installer `CBT-Sekolah-Setup.exe` dan `.sha256`-nya.
+   Jika tag tidak sama dengan `VERSI`, rilis dibatalkan.
 4. Dalam 6 jam (atau saat admin menekan **Periksa sekarang**), server sekolah melihat versi baru.
 
 Catatan keamanan: siapa pun yang bisa push tag ke repo ini bisa mengirim pembaruan ke semua sekolah. Jaga akun GitHub

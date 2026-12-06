@@ -84,7 +84,13 @@ async function daftar() {
           ? `<div class="jadwal-siswa">Ditutup pukul <b>${jamTitik(u.jadwal_selesai)}</b>.
               <span class="hitung">${(u.jadwal_selesai - u.sekarang) / 60000 < u.durasi
                 ? `Jika mulai sekarang, waktumu tinggal ${Math.max(0, Math.floor((u.jadwal_selesai - u.sekarang) / 60000))} menit.` : 'Waktu berjalan sejak kamu menekan Mulai.'}</span></div>` : '')
-        + (u.status !== 'selesai' && u.seb_wajib && !u.seb_ok
+        + (u.status !== 'selesai' && u.seb_wajib && !u.seb_ok && u.seb_guru
+        ? `<div class="seb-wajib">
+            <p>${u.di_seb ? 'Safe Exam Browser yang terbuka sekarang bukan untuk ujian ini. Minta pengawas membuka file .seb ujian ini.'
+              : 'Ujian ini dikerjakan di aplikasi <b>Safe Exam Browser</b> yang dibukakan pengawas.'}</p>
+            <p class="muted small" style="margin:.5rem 0 0">Tunggu arahan pengawas. Ujian tidak bisa dimulai di browser biasa.</p>
+          </div>`
+        : u.status !== 'selesai' && u.seb_wajib && !u.seb_ok
         ? `<div class="seb-wajib">
             <p>${u.di_seb ? 'Safe Exam Browser yang terbuka sekarang bukan untuk ujian ini. Tekan tombol di bawah agar SEB memuat pengaturan ujian ini.'
               : 'Ujian ini harus dikerjakan di aplikasi <b>Safe Exam Browser</b>, tidak bisa di browser biasa.'}</p>

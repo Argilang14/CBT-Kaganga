@@ -817,9 +817,20 @@ async function formUjian(u = { durasi: 60, acak_soal: 1, acak_opsi: 0, tampil_ni
             <option value="2" ${u.seb_mode === 2 ? 'selected' : ''}>Wajib, cukup terdeteksi memakai SEB</option>
           </select></div>
         <div id="sebRinci">
-          <div class="field"><label for="sebPass">Password keluar SEB</label>
-            <input type="text" name="seb_pass" id="sebPass" value="${esc(u.seb_pass)}" maxlength="40" autocomplete="off" placeholder="Kosongkan agar dibuat otomatis" style="max-width:260px">
-            <div class="muted small">Dipegang pengawas untuk menutup SEB sebelum waktunya, misalnya komputer siswa bermasalah.</div></div>
+          <div class="field"><label for="sebBuka">Cara membuka SEB</label>
+            <select name="seb_buka" id="sebBuka">
+              <option value="siswa" ${u.seb_buka !== 'guru' ? 'selected' : ''}>Siswa bisa membuka sendiri dari akunnya</option>
+              <option value="guru" ${u.seb_buka === 'guru' ? 'selected' : ''}>Hanya dari file .seb yang disiapkan guru/pengawas</option>
+            </select>
+            <div class="muted small">Bila hanya dari file guru: unduh file .seb di halaman ujian, salin ke komputer siswa, dan pengawas yang membukanya.</div></div>
+          <div class="grid2">
+            <div class="field"><label for="sebPassMasuk">Password masuk SEB</label>
+              <input type="text" name="seb_pass_masuk" id="sebPassMasuk" value="${esc(u.seb_pass_masuk || '')}" maxlength="40" autocomplete="off" placeholder="Kosongkan bila tidak perlu">
+              <div class="muted small">Diketik pengawas saat SEB dibuka. Siswa yang keluar dari SEB tidak bisa masuk lagi tanpa pengawas.</div></div>
+            <div class="field"><label for="sebPass">Password keluar SEB</label>
+              <input type="text" name="seb_pass" id="sebPass" value="${esc(u.seb_pass)}" maxlength="40" autocomplete="off" placeholder="Kosongkan agar dibuat otomatis">
+              <div class="muted small">Dipegang pengawas untuk menutup SEB sebelum waktunya, misalnya komputer siswa bermasalah.</div></div>
+          </div>
           <label class="check"><input type="checkbox" name="seb_keluar" ${u.seb_keluar !== 0 ? 'checked' : ''}> Siswa bisa keluar dari SEB sendiri setelah mengumpulkan jawaban</label>
           <details style="margin-top:.6rem"><summary class="small">Lanjutan: memakai file .seb buatan sendiri dari SEB Config Tool</summary>
             <div class="field" style="margin-top:.5rem"><label for="sebKey">Config Key</label>
@@ -920,14 +931,17 @@ async function halUjianDetail(parts) {
       </div>
     </div>
     ${u.seb_mode ? `<div class="seb-panel">
-      <div class="seb-judul"><b>Wajib Safe Exam Browser</b><span class="muted small">${u.seb_mode === 1 ? 'pengaturan SEB dicek' : 'cukup terdeteksi SEB'}</span></div>
+      <div class="seb-judul"><b>Wajib Safe Exam Browser</b><span class="muted small">${u.seb_mode === 1 ? 'pengaturan SEB dicek' : 'cukup terdeteksi SEB'}${u.seb_buka === 'guru' ? ', dibuka dari file guru' : ''}</span></div>
       <div class="seb-isi">
+        ${u.seb_pass_masuk ? `<div><span class="muted small">Password masuk SEB</span><div class="seb-pass">${esc(u.seb_pass_masuk)}</div></div>` : ''}
         <div><span class="muted small">Password keluar SEB</span><div class="seb-pass">${esc(u.seb_pass)}</div></div>
         <div class="grow"><span class="muted small">File .seb untuk komputer siswa (buka dengan dobel klik, atau salin ke flashdisk)</span>
           <div class="row" style="margin-top:.3rem">${u.seb_file.filter((x) => !x.virtual).concat(u.seb_file.every((x) => x.virtual) ? u.seb_file : [])
             .map((x) => `<a class="btn sm" href="${esc(x.unduh)}" title="${x.https ? 'Untuk dibuka lewat internet (https)' : 'Untuk jaringan sekolah'}">Unduh .seb (${x.https ? 'https://' : ''}${esc(x.host)})</a>`).join('') || '<span class="muted small">Server belum terhubung ke jaringan.</span>'}</div></div>
       </div>
-      <p class="muted small" style="margin:.5rem 0 0">Siswa yang membuka daftar ujian di browser biasa akan melihat tombol <b>Buka di Safe Exam Browser</b>.
+      <p class="muted small" style="margin:.5rem 0 0">${u.seb_buka === 'guru'
+        ? 'Siswa tidak mendapat tombol SEB di akunnya. Salin file .seb ke komputer siswa, lalu pengawas yang membukanya.'
+        : 'Siswa yang membuka daftar ujian di browser biasa akan melihat tombol <b>Buka di Safe Exam Browser</b>.'}
         Di Chrome/Edge biasa, ujian ini tidak bisa dimulai.</p>
     </div>` : ''}
     <div class="subtabs">${tabs.map(([k, l, ik]) => `<a href="#/ujian/${id}/${k}" class="${tab === k ? 'on' : ''}">${ikon(ik)}${l}</a>`).join('')}</div>

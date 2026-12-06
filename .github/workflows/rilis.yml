@@ -1,4 +1,4 @@
-# Membuat CBT-Sekolah.exe dan menerbitkannya sebagai rilis GitHub.
+# Membuat CBT-Sekolah.exe dan installer CBT-Sekolah-Setup.exe, lalu menerbitkannya sebagai rilis GitHub.
 # Dipicu saat tag versi di-push, misalnya:  git tag v2.6.0  lalu  git push origin v2.6.0
 # Server sekolah mendeteksi rilis ini di menu "Pembaruan Aplikasi".
 name: Rilis
@@ -31,11 +31,22 @@ jobs:
 
       - run: node build.js
 
+      - name: Buat installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          $versi = '${{ github.ref_name }}'.TrimStart('v')
+          & $iscc /Q "/DVersi=$versi" installer/cbt-sekolah.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: Hitung SHA-256
         shell: pwsh
         run: |
           $h = (Get-FileHash dist/CBT-Sekolah.exe -Algorithm SHA256).Hash.ToLower()
           "$h  CBT-Sekolah.exe" | Out-File -Encoding ascii -NoNewline dist/CBT-Sekolah.exe.sha256
+          $hs = (Get-FileHash dist/CBT-Sekolah-Setup.exe -Algorithm SHA256).Hash.ToLower()
+          "$hs  CBT-Sekolah-Setup.exe" | Out-File -Encoding ascii -NoNewline dist/CBT-Sekolah-Setup.exe.sha256
           Copy-Item PANDUAN.md dist/PANDUAN.md
           Get-Content dist/CBT-Sekolah.exe.sha256
 
@@ -46,3 +57,5 @@ jobs:
         run: |
           gh release create '${{ github.ref_name }}' dist/CBT-Sekolah.exe dist/CBT-Sekolah.exe.sha256 dist/PANDUAN.md `
             --title 'CBT Sekolah ${{ github.ref_name }}' --generate-notes
+          # installer diunggah sesudahnya: server versi lama (2.6.x) memilih file .exe pertama di rilis untuk pembaruan otomatis
+          gh release upload '${{ github.ref_name }}' dist/CBT-Sekolah-Setup.exe dist/CBT-Sekolah-Setup.exe.sha256

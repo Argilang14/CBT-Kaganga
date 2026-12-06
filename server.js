@@ -17,20 +17,37 @@ const crypto = require('node:crypto');
 const os = require('node:os');
 const { exec } = require('node:child_process');
 const { DatabaseSync } = require('node:sqlite');
+const zlib = require('node:zlib');
 
-const VERSI = '2.6.2';
+const VERSI = '2.7.0';
 let IS_SEA = false;
 try { IS_SEA = require('node:sea').isSea(); } catch { /* bukan SEA */ }
 
 const BASE_DIR = IS_SEA ? path.dirname(process.execPath) : __dirname;
-const DATA_DIR = path.join(BASE_DIR, 'data');
+// --data <folder> (dipakai versi installer: C:\ProgramData\CBT Sekolah\data). Tanpa itu, data di samping exe.
+const argData = (() => { const i = process.argv.indexOf('--data'); return i > 0 ? process.argv[i + 1] : ''; })();
+const DATA_DIR = path.resolve(argData || process.env.CBT_DATA || path.join(BASE_DIR, 'data'));
+// --layanan: dijalankan Windows di latar belakang (Task Scheduler), tanpa jendela. Keluaran ditulis ke data/server.log.
+const LAYANAN = process.argv.includes('--layanan');
 const BACKUP_DIR = path.join(DATA_DIR, 'backup');
 const DB_PATH = path.join(DATA_DIR, 'cbt.db');
 fs.mkdirSync(BACKUP_DIR, { recursive: true });
 
 const argPort = process.argv.slice(1).find((a) => /^\d{2,5}$/.test(a));
 const PORT = parseInt(argPort || process.env.PORT || '8080', 10);
-const NO_BROWSER = process.argv.includes('--no-browser');
+const NO_BROWSER = LAYANAN || process.argv.includes('--no-browser');
+if (LAYANAN) {
+  const LOG = path.join(DATA_DIR, 'server.log');
+  const tulisLog = (lvl) => (...a) => {
+    try {
+      if (fs.existsSync(LOG) && fs.statSync(LOG).size > 2 * 1048576) fs.renameSync(LOG, LOG + '.1');
+      const t = new Date().toLocaleString('sv-SE').slice(0, 19);
+      fs.appendFileSync(LOG, a.map((x) => (x instanceof Error ? x.stack : typeof x === 'string' ? x : JSON.stringify(x))).join(' ').split('\n').map((b) => `${t} ${lvl} ${b}`).join('\n') + '\n');
+    } catch { /* log tidak boleh menghentikan server */ }
+  };
+  console.log = tulisLog(' '); console.error = tulisLog('!'); console.warn = tulisLog('!');
+  process.on('uncaughtException', (e) => { console.error('Galat tak tertangani:', e); process.exit(1); });
+}
 
 const ROLE = { admin: 'Admin / Operator', guru: 'Guru Mapel', pengawas: 'Pengawas Ruang' };
 
@@ -117,6 +134,10 @@ function bukaDB() {
       ALTER TABLE ujian ADD COLUMN seb_config_key TEXT NOT NULL DEFAULT '';`);
   }
   if (!kolomAda('sesi', 'seb')) db.exec("ALTER TABLE sesi ADD COLUMN seb TEXT NOT NULL DEFAULT ''");
+  // --- migrasi v2.6.3: password masuk SEB (file .seb terenkripsi; kosong = tanpa password)
+  if (!kolomAda('ujian', 'seb_pass_masuk')) db.exec("ALTER TABLE ujian ADD COLUMN seb_pass_masuk TEXT NOT NULL DEFAULT ''");
+  // seb_buka: 'siswa' = siswa membuka SEB dari akunnya; 'guru' = hanya dari file .seb yang disiapkan guru/pengawas
+  if (!kolomAda('ujian', 'seb_buka')) db.exec("ALTER TABLE ujian ADD COLUMN seb_buka TEXT NOT NULL DEFAULT 'siswa'");
   // --- migrasi v2.6.1: jadwal ujian
   if (!kolomAda('ujian', 'jadwal_mulai')) {
     db.exec(`ALTER TABLE ujian ADD COLUMN jadwal_mulai INTEGER NOT NULL DEFAULT 0;
@@ -191,6 +212,7 @@ if (process.argv.includes('--reset-admin')) {
   if (a) run("UPDATE pengguna SET username = 'admin', pass = ?, aktif = 1 WHERE id = ?", hashPass('admin123'), a.id);
   else run("INSERT INTO pengguna (username, nama, role, pass) VALUES ('admin', 'Administrator', 'admin', ?)", hashPass('admin123'));
   run("DELETE FROM sesi WHERE role = 'staf'");
+  if (process.argv.includes('--keluar')) { console.log('  Login admin direset ke admin / admin123.'); db.close(); process.exit(0); } // dipakai layanan.ps1 -Aksi reset-admin
   console.log('\n  Login admin direset ke  admin / admin123  — segera ganti setelah masuk.\n');
 }
 
@@ -289,6 +311,23 @@ function sebPlist(o) {
     + Object.keys(o).map((k) => `  <key>${x(k)}</key>\n  ${nilai(o[k])}\n`).join('')
     + '</dict>\n</plist>\n';
 }
+// File .seb berpassword, format resmi SEB: gzip( "pswd" + RNCryptor( gzip(plist XML) ) ).
+// RNCryptor versi 2 seperti yang ditulis SEB untuk Windows: [2, 1] + salt enkripsi (8) + salt HMAC (8) + IV (16)
+// + AES-256-CBC + HMAC-SHA256 atas semua byte sebelumnya. Kunci dari PBKDF2-SHA1, 10.000 putaran.
+function rncEnkripsi(data, password, versi = 2, garam = {}) {
+  const sE = garam.enc || crypto.randomBytes(8), sH = garam.hmac || crypto.randomBytes(8), iv = garam.iv || crypto.randomBytes(16);
+  const kE = crypto.pbkdf2Sync(Buffer.from(password, 'utf8'), sE, 10000, 32, 'sha1');
+  const kH = crypto.pbkdf2Sync(Buffer.from(password, 'utf8'), sH, 10000, 32, 'sha1');
+  const c = crypto.createCipheriv('aes-256-cbc', kE, iv);
+  const isi = Buffer.concat([Buffer.from([versi, 1]), sE, sH, iv, c.update(data), c.final()]);
+  return Buffer.concat([isi, crypto.createHmac('sha256', kH).update(isi).digest()]);
+}
+function sebFile(u, host, https) {
+  const xml = sebPlist(sebPengaturan(u, host, https));
+  if (!u.seb_pass_masuk) return xml;
+  const terenkripsi = rncEnkripsi(zlib.gzipSync(Buffer.from(xml, 'utf8')), u.seb_pass_masuk);
+  return zlib.gzipSync(Buffer.concat([Buffer.from('pswd', 'latin1'), terenkripsi]));
+}
 const hostAman = (h) => /^[A-Za-z0-9.-]+(:\d{1,5})?$/.test(String(h || '')) ? String(h) : '';
 // Periksa header SEB pada sebuah permintaan. Hasil: { d: SEB terdeteksi, u: [id ujian yang Config Key-nya cocok] }
 function sebPeriksa(req) {
@@ -326,6 +365,9 @@ function sebLolos(sesi, u) {
 function cekSEB(ctx, u) {
   if (sebLolos(ctx.sesi, u)) return;
   const s = JSON.parse(ctx.sesi.seb || '{}');
+  if (u.seb_buka === 'guru') fail(403, s.d
+    ? 'Safe Exam Browser yang terbuka bukan untuk ujian ini. Minta pengawas membuka file .seb ujian ini.'
+    : 'Ujian ini dikerjakan di Safe Exam Browser yang dibukakan pengawas. Tunggu arahan pengawas.');
   fail(403, s.d
     ? 'Safe Exam Browser terdeteksi, tetapi pengaturannya bukan untuk ujian ini. Tutup SEB, lalu buka ujian lewat tombol "Buka di Safe Exam Browser".'
     : 'Ujian ini wajib dikerjakan di aplikasi Safe Exam Browser. Tekan tombol "Buka di Safe Exam Browser" di daftar ujian.');
@@ -697,7 +739,8 @@ async function cekUpdate(paksa = false) {
     if (!r.ok) throw new Error(`GitHub menjawab ${r.status}`);
     const j = await r.json();
     const aset = (re) => (j.assets || []).find((a) => re.test(a.name));
-    const exe = aset(/\.exe$/i), sha = aset(/\.sha256$/i);
+    // rilis juga berisi CBT-Sekolah-Setup.exe (installer): yang dipasang di sini hanya CBT-Sekolah.exe
+    const exe = aset(/^CBT-Sekolah\.exe$/i), sha = aset(/^CBT-Sekolah\.exe\.sha256$/i);
     UPD.rilis = {
       versi: String(j.tag_name || '').replace(/^v/i, ''), judul: j.name || j.tag_name, catatan: String(j.body || '').slice(0, 6000),
       tanggal: j.published_at, url: j.html_url,
@@ -783,6 +826,14 @@ async function pasangUpdate(r) {
   setTimeout(() => mulaiUlang(exe), 1500);
 }
 function mulaiUlang(exe) {
+  if (LAYANAN) {
+    console.log('Pembaruan terpasang. Layanan dinyalakan ulang oleh Task Scheduler...');
+    server.close();
+    try { db.close(); } catch { /* abaikan */ }
+    require('node:child_process').spawn('cmd.exe', ['/d', '/s', '/c', '"ping -n 4 127.0.0.1 >nul & schtasks /Run /TN "CBT Sekolah""'], { windowsVerbatimArguments: true, detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    setTimeout(() => process.exit(0), 300);
+    return;
+  }
   const arg = process.argv.slice(1).filter((a) => a !== exe && a !== process.execPath && a !== '--setelah-update' && a !== '--no-browser' && !/^\d{2,5}$/.test(a));
   const perintah = `start "CBT Sekolah" "${exe}" ${PORT} --no-browser --setelah-update ${arg.map((a) => `"${a.replace(/"/g, '')}"`).join(' ')}`;
   console.log('\n  Pembaruan terpasang. Menyalakan ulang server...');
@@ -1039,6 +1090,8 @@ route('POST', /^\/api\/staf\/ujian$/, 'kelola', async (ctx) => {
   const sebMode = [0, 1, 2].includes(Number(b.seb_mode)) ? Number(b.seb_mode) : 0;
   let sebPass = teks(b.seb_pass, 40);
   if (sebMode && !sebPass) sebPass = String(crypto.randomInt(100000, 1000000)); // password keluar SEB dibuat otomatis
+  const sebPassMasuk = sebMode ? teks(b.seb_pass_masuk, 40) : '';
+  const sebBuka = b.seb_buka === 'guru' ? 'guru' : 'siswa';
   const sebKeluar = 'seb_keluar' in b ? bool(b.seb_keluar) : 1;
   const sebConfigKey = String(b.seb_config_key || '').split(/[\s,;]+/).filter((k) => /^[a-f0-9]{64}$/i.test(k)).join('\n');
   // Jadwal: keduanya diisi, atau keduanya kosong.
@@ -1052,21 +1105,24 @@ route('POST', /^\/api\/staf\/ujian$/, 'kelola', async (ctx) => {
   const kelasUjian = String(b.kelas || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) =>
     (get('SELECT nama FROM kelas WHERE nama = ?', x) || fail(400, `Kelas ${x} belum ada di Data Kelas`)).nama);
   const v = [judul, teks(b.mapel), [...new Set(kelasUjian)].join(', '), durasi, token, bool(b.aktif), bool(b.acak_soal), bool(b.acak_opsi), bool(b.tampil_nilai),
-    sebMode, sebPass, sebKeluar, sebConfigKey, jm, js, batasKeluar, aksiKeluar];
+    sebMode, sebPass, sebKeluar, sebConfigKey, jm, js, batasKeluar, aksiKeluar, sebPassMasuk, sebBuka];
   const ketJadwal = jm ? `jadwal ${waktuID(jm)} s.d. ${waktuID(js)}` : 'tanpa jadwal';
   if (b.id) {
     const u = aksesUjian(ctx, b.id, 'kelola');
     if (ctx.user.role !== 'admin') pembuat = u.pembuat_id;
     run(`UPDATE ujian SET judul=?, mapel=?, kelas=?, durasi=?, token=?, aktif=?, acak_soal=?, acak_opsi=?, tampil_nilai=?,
-      seb_mode=?, seb_pass=?, seb_keluar=?, seb_config_key=?, jadwal_mulai=?, jadwal_selesai=?, batas_keluar=?, aksi_keluar=?, pembuat_id=?, seb_kunci=CASE WHEN seb_kunci='' THEN ? ELSE seb_kunci END WHERE id=?`,
-    ...v, pembuat, acakKata(10).toLowerCase(), u.id);
+      seb_mode=?, seb_pass=?, seb_keluar=?, seb_config_key=?, jadwal_mulai=?, jadwal_selesai=?, batas_keluar=?, aksi_keluar=?, seb_pass_masuk=?, seb_buka=?, pembuat_id=?, seb_kunci=CASE WHEN seb_kunci='' OR ? THEN ? ELSE seb_kunci END WHERE id=?`,
+    ...v, pembuat, sebBuka === 'guru' && u.seb_buka !== 'guru' ? 1 : 0, acakKata(10).toLowerCase(), u.id);
     catat(ctx, `Mengubah pengaturan ujian "${judul}"`);
     if (u.jadwal_mulai !== jm || u.jadwal_selesai !== js) catat(ctx, `Mengatur ujian "${judul}": ${ketJadwal}`);
     if (u.seb_mode !== sebMode) catat(ctx, `${sebMode ? 'Mewajibkan' : 'Tidak lagi mewajibkan'} Safe Exam Browser untuk ujian "${judul}"`);
+    // Beralih ke "hanya dari file guru": alamat file .seb diganti agar tautan yang pernah diterima siswa tidak berlaku lagi.
+    if (sebMode && u.seb_buka !== sebBuka) catat(ctx, `SEB ujian "${judul}" ${sebBuka === 'guru' ? 'hanya dibuka dari file .seb guru/pengawas' : 'boleh dibuka siswa dari akunnya'}`);
+    if (sebMode && u.seb_pass_masuk !== sebPassMasuk) catat(ctx, `${sebPassMasuk ? (u.seb_pass_masuk ? 'Mengganti' : 'Memasang') : 'Menghapus'} password masuk SEB ujian "${judul}"`);
     return { ok: true, id: u.id };
   }
   const r = run(`INSERT INTO ujian (judul, mapel, kelas, durasi, token, aktif, acak_soal, acak_opsi, tampil_nilai,
-    seb_mode, seb_pass, seb_keluar, seb_config_key, jadwal_mulai, jadwal_selesai, batas_keluar, aksi_keluar, pembuat_id, dibuat, seb_kunci) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    seb_mode, seb_pass, seb_keluar, seb_config_key, jadwal_mulai, jadwal_selesai, batas_keluar, aksi_keluar, seb_pass_masuk, seb_buka, pembuat_id, dibuat, seb_kunci) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   ...v, pembuat, Date.now(), acakKata(10).toLowerCase());
   catat(ctx, `Membuat ujian "${judul}"` + (jm ? ` (${ketJadwal})` : ''));
   return { ok: true, id: Number(r.lastInsertRowid) };
@@ -1090,9 +1146,9 @@ route('POST', /^\/api\/staf\/ujian\/(\d+)\/salin$/, 'kelola', async (ctx) => {
   const u = aksesUjian(ctx, ctx.m[1], 'kelola');
   const id = tx(() => {
     const r = run(`INSERT INTO ujian (judul, mapel, kelas, durasi, token, aktif, acak_soal, acak_opsi, tampil_nilai, pembuat_id, dibuat,
-        seb_mode, seb_pass, seb_keluar, seb_config_key, seb_kunci, batas_keluar, aksi_keluar) VALUES (?,?,?,?,?,0,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        seb_mode, seb_pass, seb_keluar, seb_config_key, seb_kunci, batas_keluar, aksi_keluar, seb_pass_masuk, seb_buka) VALUES (?,?,?,?,?,0,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       u.judul + ' (salinan)', u.mapel, u.kelas, u.durasi, acakKata(6), u.acak_soal, u.acak_opsi, u.tampil_nilai, ctx.user.role === 'admin' ? u.pembuat_id : ctx.user.id, Date.now(),
-      u.seb_mode, u.seb_pass, u.seb_keluar, '', acakKata(10).toLowerCase(), u.batas_keluar, u.aksi_keluar);
+      u.seb_mode, u.seb_pass, u.seb_keluar, '', acakKata(10).toLowerCase(), u.batas_keluar, u.aksi_keluar, u.seb_pass_masuk, u.seb_buka);
     const baru = Number(r.lastInsertRowid);
     run(`INSERT INTO soal (ujian_id, urutan, pertanyaan, gambar, a, b, c, d, e, kunci, kunci_alt, bonus, tipe, poin, pedoman)
          SELECT ?, urutan, pertanyaan, gambar, a, b, c, d, e, kunci, kunci_alt, bonus, tipe, poin, pedoman FROM soal WHERE ujian_id = ?`, baru, u.id);
@@ -1430,7 +1486,8 @@ route('GET', /^\/api\/siswa\/ujian$/, 'siswa', async (ctx) => {
       jadwal_mulai: u.jadwal_mulai || null, jadwal_selesai: u.jadwal_selesai || null,
       terjadwal: !p && fase === 'akan', sekarang: now, batas_keluar: u.batas_keluar, aksi_keluar: u.aksi_keluar,
       seb_wajib: !!u.seb_mode, seb_ok: sebLolos(ctx.sesi, u), di_seb: !!JSON.parse(ctx.sesi.seb || '{}').d,
-      seb_file: u.seb_mode ? `/seb/${u.id}-${u.seb_kunci}.seb` : '',
+      seb_guru: !!(u.seb_mode && u.seb_buka === 'guru'),
+      seb_file: u.seb_mode && u.seb_buka !== 'guru' ? `/seb/${u.id}-${u.seb_kunci}.seb` : '',
       status: !p ? 'belum' : p.selesai == null ? 'mengerjakan' : 'selesai',
       menunggu_koreksi: menunggu,
       nilai: p && p.selesai != null && u.tampil_nilai && !menunggu ? p.nilai : null,
@@ -1575,7 +1632,7 @@ const server = http.createServer(async (req, res) => {
       const https = hostParam ? url.searchParams.get('https') === '1' : infoKlien(req).https;
       const nama = `ujian-${u.id}-${u.judul}`.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-');
       res.writeHead(200, { 'Content-Type': 'application/seb', 'Content-Disposition': `attachment; filename="${nama}.seb"`, 'Cache-Control': 'no-store' });
-      return res.end(sebPlist(sebPengaturan(u, host, https)));
+      return res.end(sebFile(u, host, https));
     }
     if (req.method === 'GET' && url.pathname === SEB_KELUAR) {
       // SEB menutup diri saat membuka alamat ini (quitURL). Sesi siswa sekaligus di-logout.
@@ -1670,7 +1727,7 @@ server.listen(PORT, '0.0.0.0', () => {
   } else console.log('  (Tidak ada jaringan terdeteksi — sambungkan ke WiFi/LAN sekolah)');
   console.log(`  Data   : ${DATA_DIR}`);
   console.log(`  Backup : otomatis harian di ${BACKUP_DIR}`);
-  console.log('  Jangan tutup jendela ini selama ujian berlangsung.');
+  console.log(LAYANAN ? '  Berjalan sebagai layanan Windows (menyala otomatis saat komputer hidup).' : '  Jangan tutup jendela ini selama ujian berlangsung.');
   if (process.argv.includes('--setelah-update')) console.log(`  Pembaruan ke v${VERSI} berhasil dipasang.`);
   console.log(garis);
   if (IS_SEA && !NO_BROWSER && process.platform === 'win32') exec(`start "" "http://localhost:${PORT}/admin"`);
