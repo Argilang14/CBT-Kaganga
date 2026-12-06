@@ -1,4 +1,4 @@
-# CBT Sekolah v2.7.0 — Panduan Pemakaian
+# CBT Sekolah v2.6.3 — Panduan Pemakaian
 
 Aplikasi ujian online (Computer Based Test) yang servernya berjalan di **satu PC server di sekolah**.
 Siswa mengerjakan lewat browser (Chrome/Edge/HP Android) yang tersambung ke **WiFi/LAN sekolah yang sama**.

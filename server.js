@@ -19,7 +19,7 @@ const { exec } = require('node:child_process');
 const { DatabaseSync } = require('node:sqlite');
 const zlib = require('node:zlib');
 
-const VERSI = '2.7.0';
+const VERSI = '2.6.3';
 let IS_SEA = false;
 try { IS_SEA = require('node:sea').isSea(); } catch { /* bukan SEA */ }
 
