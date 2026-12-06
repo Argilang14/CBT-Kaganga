@@ -154,31 +154,80 @@ Bila siswa mencoba mengerjakan di browser biasa, ujian tidak bisa dimulai dan mu
 
 ## 6b. Membuka server lewat domain (Cloudflare Tunnel)
 
-Bila sekolah punya domain di Cloudflare (misalnya `ujian.namasekolah.sch.id`), server di PC sekolah bisa dibuka dari luar sekolah.
-Cocok untuk **guru yang membuat soal dari rumah** atau **ujian susulan**.
-Tidak perlu IP publik dan tidak perlu membuka port router. Alamatnya otomatis memakai https.
+Bila domain sekolah dikelola di Cloudflare, server CBT di PC sekolah bisa dibuka dari internet lewat alamat seperti
+`https://ujian.namasekolah.sch.id`. Tidak perlu IP publik, tidak perlu membuka port router, dan alamatnya otomatis https.
+Cocok untuk **ujian online dari rumah**, **ujian susulan**, dan **guru yang membuat soal dari rumah**.
 
-> **Saat ujian di sekolah, tetap pakai alamat lokal** (yang tertulis besar di Beranda). Lewat domain, setiap jawaban
-> berjalan lewat internet. Bila internet sekolah putus atau lambat, ujian ikut terganggu.
+> **Ujian di sekolah sebaiknya tetap lewat alamat lokal** (yang tertulis besar di Beranda). Lewat domain, setiap jawaban
+> berjalan lewat internet: bila internet sekolah putus atau lambat, ujian ikut terganggu.
 
-**Langkah memasang** (sekali saja, di PC server, oleh admin yang punya akses akun Cloudflare):
-1. Masuk ke dasbor Cloudflare → **Zero Trust** → **Networks** → **Tunnels** → **Create a tunnel** → pilih **Cloudflared**.
-   Beri nama, misalnya `cbt-sekolah`. (Nama menu di dasbor Cloudflare bisa sedikit berbeda.)
-2. Pilih sistem operasi **Windows**, lalu jalankan perintah pemasangan yang ditampilkan Cloudflare di
-   *Command Prompt (Run as administrator)* pada PC server. `cloudflared` terpasang sebagai layanan dan ikut jalan saat PC menyala.
-3. Di bagian **Public Hostname**: isi subdomain (mis. `ujian`), pilih domain sekolah,
-   **Type** = `HTTP`, **URL** = `localhost:8080` (sesuaikan dengan port CBT Sekolah). Simpan.
-4. Di CBT Sekolah: **Identitas Sekolah → Alamat domain**, isi `ujian.namasekolah.sch.id`. Simpan.
-5. Coba buka `https://ujian.namasekolah.sch.id` dari HP dengan kuota (bukan WiFi sekolah).
+### Sebelum mulai
+- PC server sudah menjalankan CBT Sekolah dari folder tetap (bagian 1), dengan **port tetap**, misalnya `8099`.
+  Port ini harus sama persis dengan yang diisi di Cloudflare nanti.
+- Bila di PC yang sama sudah ada aplikasi lain (misalnya e-Rapor), pakai **port yang berbeda** untuk CBT.
+  Cek port yang sudah terpakai di PowerShell: `netstat -ano | findstr LISTENING`.
+- PC server tidak boleh sleep (Settings → System → Power → Sleep: **Never**) dan CBT jalan otomatis saat PC menyala.
 
-**Yang sudah disesuaikan di CBT Sekolah:**
+### Pilih jalur yang sesuai
+
+**A. Di PC server sudah ada tunnel Cloudflare** (misalnya untuk e-Rapor) → cukup tambah satu hostname.
+1. Dasbor Cloudflare → **Zero Trust** → **Networks** → **Tunnels**. Pilih tunnel yang sudah dipakai PC itu → **Configure**
+   (atau **Edit**).
+2. Buka tab **Public Hostname** (di dasbor baru bernama **Published application routes**) → **Add a public hostname**
+   (atau **Add a published application route**).
+3. Isi:
+   - **Subdomain**: `ujian`
+   - **Domain**: domain sekolah
+   - **Path**: kosongkan
+   - **Service Type**: `HTTP` (bukan HTTPS)
+   - **URL**: `localhost:8099`
+4. **Save**. Cloudflare membuat catatan DNS `ujian` secara otomatis.
+5. **Jangan** menjalankan perintah `cloudflared service install` lagi, dan **jangan** mengubah atau menghapus hostname
+   lain di tunnel itu. Aplikasi lain (e-Rapor) tetap berjalan seperti biasa.
+
+> **Mengapa subdomain baru tidak mengganggu aplikasi lain?** Setiap hostname adalah aturan tersendiri:
+> `rapor.namasekolah.sch.id` tetap diteruskan ke e-Rapor, `ujian.namasekolah.sch.id` diteruskan ke CBT
+> (`localhost:8099`), dan catatan DNS-nya juga terpisah. Yang **bisa** mengganggu aplikasi lain hanyalah:
+> 1. membuat tunnel **baru** lalu menjalankan `service install` di PC yang sama, karena satu PC hanya menjalankan satu
+>    layanan cloudflared, sehingga tunnel lama bisa tergantikan;
+> 2. mengubah atau menghapus hostname aplikasi lain;
+> 3. memakai port yang sama dengan aplikasi lain.
+
+**B. Belum ada tunnel di PC server** → buat tunnel baru.
+1. Dasbor Cloudflare → **Zero Trust** → **Networks** → **Tunnels** → **Create a tunnel** → pilih **Cloudflared**.
+   Beri nama, misalnya `cbt-sekolah` → **Save tunnel**.
+2. Pilih sistem operasi **Windows**. Salin perintah yang ditampilkan, bentuknya `cloudflared.exe service install eyJ...`.
+   Jalankan di **Command Prompt (Run as administrator)** pada PC server.
+   Teks `eyJ...` adalah kunci rahasia tunnel: jangan dibagikan atau ditempel di grup.
+3. Tunggu sampai status connector di dasbor menjadi **Connected** / **Healthy** → **Next**.
+4. Isi hostname seperti langkah A3, lalu **Save**.
+
+### Setelah tunnel jalan
+1. Di CBT Sekolah: **Identitas Sekolah → Alamat domain**, isi `ujian.namasekolah.sch.id` (tanpa `https://`). Simpan.
+   Alamat domain lalu ikut tampil di Beranda panel guru.
+2. Coba buka alamatnya dari HP yang memakai **kuota**, bukan WiFi sekolah.
+3. Ganti password admin dan guru dengan yang kuat. Halaman login sekarang bisa dibuka siapa saja di internet.
+4. Sebelum ujian online sungguhan, lakukan uji coba singkat dengan beberapa siswa dari rumah.
+
+### Bila tidak bisa dibuka
+
+| Yang muncul | Artinya | Yang dilakukan |
+|---|---|---|
+| **Error 1033** | Tunnel tidak tersambung ke PC server | Di PC server buka `services.msc` → **Cloudflared agent** → **Start**, Startup type **Automatic**. Pastikan PC menyala dan ada internet. |
+| **Error 502 / Bad gateway** | Tunnel tersambung, tetapi CBT tidak menjawab | Pastikan jendela CBT terbuka dan port di Cloudflare sama dengan port CBT. Type harus `HTTP`, bukan `HTTPS`. |
+| **DNS_PROBE / situs tidak ditemukan** | Catatan DNS belum ada atau belum menyebar | Cek **DNS → Records**: harus ada `ujian` bertipe CNAME ke `….cfargotunnel.com`, ikon awan oranye (Proxied). Tunggu beberapa menit. |
+| Halaman terbuka tapi tidak bisa login | Cookie/https | Pastikan dibuka dengan `https://`, lalu muat ulang halaman. |
+
+### Yang sudah disesuaikan di CBT Sekolah
 - Batas salah login dihitung per siswa yang sebenarnya, bukan per tunnel. Satu siswa yang salah password tidak mengunci yang lain.
 - Cookie login diberi tanda aman (Secure) bila dibuka lewat https.
 - Safe Exam Browser: tombol **Unduh .seb (https://domain)** muncul di halaman ujian, dan pengecekan SEB mode ketat bekerja lewat https.
 - Header dari Cloudflare hanya dipercaya bila datang dari `cloudflared` di PC server sendiri, jadi tidak bisa dipalsukan siswa dari jaringan sekolah.
 
-**Keamanan:** halaman login kini bisa dibuka siapa saja di internet. Pastikan password admin dan guru kuat (bukan `admin123`).
-Bila perlu, panel guru bisa dibatasi dengan **Cloudflare Access** (login email) untuk alamat `/admin`.
+**Keamanan tambahan (opsional):** panel guru bisa dibatasi dengan **Cloudflare Access** (login email) untuk alamat
+`ujian.namasekolah.sch.id/admin`, sehingga hanya email guru yang terdaftar yang bisa membuka halaman login guru.
+
+---
 
 ## 7. Backup & Pulihkan (Admin)
 
